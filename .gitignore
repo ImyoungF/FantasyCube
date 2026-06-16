@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+pdf-toolbox-pro/dist/
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project data
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.pid
+uploads/
+outputs/
+temp/
+jobs/
+worker_logs/
+instance/
+messages.db
+
+# Build
+build/
+dist/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*
+
+# Deploy artifacts
+*.tar.gz
+*.zip
+!FantasyCube-*.zip
+
+# Misc
+.wrangler/
+.tmp/
+screenshot_*.png
+*.spec
+icon.ico
+icon.png

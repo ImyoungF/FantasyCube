@@ -1,0 +1,6 @@
+# Optional Python engines. The core app runs without these packages.
+# OCRmyPDF still requires its supported system tools and Tesseract languages.
+# PDF/A conversion and validation use separately installed Ghostscript, ICC data and veraPDF.
+# High-fidelity Office conversion uses separately installed LibreOffice.
+ocrmypdf>=16.0
+pikepdf>=9.0

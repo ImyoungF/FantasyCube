@@ -1,0 +1,1038 @@
+From 59c7cf7ed50f9f7ee498aa6a0b51b8b20cd8c555 Mon Sep 17 00:00:00 2001
+From: OpenAI Integration <integration@local>
+Date: Tue, 16 Jun 2026 17:30:41 +0000
+Subject: [PATCH 4/4] docs: add first release handoff and module reports
+
+---
+ ...44\346\216\245\346\226\207\346\241\243.md" | 382 ++++++------------
+ PATCH_NOTES.md                                | 106 +++--
+ README.md                                     | 142 +++++++
+ TEST_REPORT.md                                |  80 ++++
+ integration/README.md                         |  39 ++
+ integration/reports/01-task-center.md         |  33 ++
+ integration/reports/02-ocr.md                 |  28 ++
+ integration/reports/03-isolation.md           |  31 ++
+ integration/reports/04-pdf-repair.md          |  23 ++
+ integration/reports/05-tests-integration.md   |  29 ++
+ pdf-toolbox-pro/README.md                     |  25 +-
+ 11 files changed, 610 insertions(+), 308 deletions(-)
+ create mode 100644 README.md
+ create mode 100644 TEST_REPORT.md
+ create mode 100644 integration/README.md
+ create mode 100644 integration/reports/01-task-center.md
+ create mode 100644 integration/reports/02-ocr.md
+ create mode 100644 integration/reports/03-isolation.md
+ create mode 100644 integration/reports/04-pdf-repair.md
+ create mode 100644 integration/reports/05-tests-integration.md
+
+diff --git "a/FantasyCube-\344\272\244\346\216\245\346\226\207\346\241\243.md" "b/FantasyCube-\344\272\244\346\216\245\346\226\207\346\241\243.md"
+index a8c5e41..edde5e6 100644
+--- "a/FantasyCube-\344\272\244\346\216\245\346\226\207\346\241\243.md"
++++ "b/FantasyCube-\344\272\244\346\216\245\346\226\207\346\241\243.md"
+@@ -1,272 +1,124 @@
+-# FantasyCube（幻想魔方）项目完整移交文档
+-
+-生成日期：2026-06-15
+-状态：代码审查已修复（第1批+第2批），前端构建通过，后端编译通过
+-
+----
+-
+-## 一、项目概况
+-
+-FantasyCube 是一个 PDF 工具箱桌面/Web 应用，21 个工具，7 大分类。
+-技术栈：Python Flask 后端 + React 19 / Vite 8 / TailwindCSS 4 前端。
+-
+----
+-
+-## 二、完整目录结构
+-
+-D:\个人AI工作站\
+-├── app/                              # 后端
+-│   ├── server.py                     # Flask 入口
+-│   ├── utils.py                      # 工具函数（PDF处理、页码解析、错误处理、文件大小限制）
+-│   ├── requirements.txt              # Python 依赖（缺 docx/openpyxl/pptx）
+-│   ├── FantasyCube.spec              # PyInstaller 打包配置
+-│   ├── Dockerfile                    # Docker 构建
+-│   ├── icon.ico / icon.png
+-│   ├── messages.db                   # 留言板 SQLite（参数化查询，无SQL注入）
+-│   ├── 启动FantasyCube.bat
+-│   ├── blueprints/                   # API 蓝图
+-│   │   ├── __init__.py
+-│   │   ├── general.py                # 页面编辑（9端点）
+-│   │   ├── security.py               # 安全保护（6端点）
+-│   │   ├── convert.py                # 格式转换（6端点）
+-│   │   ├── misc.py                   # 杂项（4端点）
+-│   │   └── system.py                 # 系统路由（静态/健康检查/留言板/API文档）
+-│   ├── static/                       # 前端构建产物
+-│   └── tesseract/                    # Tesseract OCR（中文语言包）
+-│
+-├── pdf-toolbox-pro/                  # React 前端源码
+-│   ├── package.json                  # react 19, vite 8, tailwindcss 4, zustand, react-dropzone, lucide-react
+-│   ├── vite.config.js                # 端口 5173, proxy /api → localhost:8082
+-│   ├── index.html
+-│   └── src/
+-│       ├── main.jsx
+-│       ├── App.jsx                   # 三阶段：Cover → Crossing → App
+-│       ├── index.css                 # CSS 变量 + 动画
+-│       ├── components/
+-│       │   ├── Cover.jsx             # 封面（3D cube + 动画背景）
+-│       │   ├── HomeScreen.jsx        # 首页（工具网格 + 推荐卡片）
+-│       │   ├── Sidebar.jsx           # 侧边栏（搜索 + 分类 + 流水线/留言板）
+-│       │   ├── Workspace.jsx         # 工具路由（18个可视化 + 3个通用）
+-│       │   ├── DropZone.jsx
+-│       │   ├── ParameterForm.jsx
+-│       │   ├── PipelinePanel.jsx     # 流水线
+-│       │   ├── MessagePanel.jsx      # 留言板
+-│       │   ├── CountUp.jsx / ShowcaseCard.jsx
+-│       │   ├── VisualShared.jsx      # 共享 TopBar/Body
+-│       │   ├── VisualCrop.jsx        # 可视化裁剪
+-│       │   ├── VisualPageTools.jsx   # 旋转/提取/删除（3组件）
+-│       │   ├── VisualMoreTools.jsx   # 拆分/水印（2组件）
+-│       │   ├── VisualMergeCompress.jsx # 合并/压缩（2组件）
+-│       │   ├── VisualExtraTools.jsx  # re-export
+-│       │   ├── VisualPageNumbers.jsx # 页码
+-│       │   ├── VisualRedact.jsx      # 涂抹
+-│       │   ├── VisualPdfToImages.jsx # PDF转图片
+-│       │   ├── VisualImagesToPdf.jsx # 图片转PDF
+-│       │   ├── VisualPdfToWord.jsx   # PDF转Word 🆕
+-│       │   ├── VisualPdfToExcel.jsx  # PDF转Excel 🆕
+-│       │   ├── VisualPdfToText.jsx   # PDF转文本 🆕
+-│       │   ├── VisualExtractImages.jsx # 提取图片 🆕
+-│       │   ├── VisualRemoveBlanks.jsx  # 去空白页 🆕
+-│       │   └── VisualPdfInfo.jsx     # PDF信息 🆕
+-│       ├── data/
+-│       │   ├── tools.js              # 21工具定义 + 7分类
+-│       │   └── icons.jsx             # SVG 图标
+-│       ├── hooks/
+-│       │   ├── useAPI.js             # API 调用
+-│       │   └── usePagePreview.js     # PDF 预览加载（base64）
+-│       ├── stores/
+-│       │   ├── fileStore.js          # Zustand 文件管理
+-│       │   ├── pipelineStore.js      # Zustand 流水线
+-│       │   └── themeStore.js         # Zustand 主题（已实现但未实际使用）
+-│       └── utils/
+-│           └── format.js             # 文件大小格式化
+-│
+-├── test_apis.py                      # API 集成测试
+-├── test-pdfs/                        # 测试 PDF
+-└── Dockerfile                        # 根 Docker
+-
+----
+-
+-## 三、后端 API 架构（25个端点）
+-
+-### general.py（9个）
+-| 端点 | 功能 | 前端工具 |
+-|------|------|---------|
+-| /api/v1/general/merge-pdfs | 合并PDF | merge |
+-| /api/v1/general/split-pages | 拆分PDF | split |
+-| /api/v1/general/rotate-multi | 多页旋转（可视化用） | rotate（VisualRotate） |
+-| /api/v1/general/rotate-pdf | 统一旋转 | rotate（通用Workspace） |
+-| /api/v1/general/crop | 裁剪 | crop |
+-| /api/v1/general/remove-pages | 删除页面 | removePages |
+-| /api/v1/general/extract-pages | 提取页面 | extractPages |
+-| /api/v1/general/preview-all-pages | 整本预览（base64） | 可视化组件 |
+-| /api/v1/general/preview-page | 首页预览 | VisualCrop |
+-
+-### security.py（6个）
+-| 端点 | 功能 | 前端工具 |
+-|------|------|---------|
+-| /api/v1/security/add-watermark | 加水印 | watermark |
+-| /api/v1/security/add-password | 加密（拒绝空密码） | encrypt |
+-| /api/v1/security/remove-password | 解密 | decrypt |
+-| /api/v1/security/redact | 文字涂抹（⚠ cosmetic only） | redact |
+-| /api/v1/security/redact-area | 区域涂抹（可视化用） | redact（VisualRedact） |
+-| /api/v1/security/get-info-on-pdf | PDF信息 | getInfo |
+-
+-### convert.py（6个）
+-| 端点 | 功能 | 前端工具 |
+-|------|------|---------|
+-| /api/v1/convert/pdf/img | PDF→图片（DPI上限300） | pdfToImages |
+-| /api/v1/convert/img/pdf | 图片→PDF | imagesToPdf |
+-| /api/v1/convert/file/pdf | Office→PDF | officeToPdf |
+-| /api/v1/convert/pdf/word | PDF→Word | pdfToWord |
+-| /api/v1/convert/pdf/xlsx | PDF→Excel | pdfToExcel |
+-| /api/v1/convert/pdf/text | PDF→文本 | pdfToText |
+-
+-### misc.py（4个）
+-| 端点 | 功能 | 前端工具 |
+-|------|------|---------|
+-| /api/v1/misc/add-page-numbers | 添加页码 | addPageNumbers |
+-| /api/v1/misc/compress-pdf | 压缩 | compress |
+-| /api/v1/misc/extract-images | 提取图片 | extractImages |
+-| /api/v1/misc/remove-blanks | 去空白页（检查图片+文字） | removeBlanks |
+-
+-### 全局配置
+-- MAX_FILE_SIZE = 100MB（在 get_files() 中强制检查）
+-- 临时文件使用 UUID 命名，防路径穿越
+-- 错误处理器：413/404/500
+-
+----
+-
+-## 四、21 个前端工具完整映射
+-
+-| # | ID | 名称 | 分类 | 端点 | 可视化组件 |
+-|---|-----|------|------|------|-----------|
+-| 1 | merge | 合并PDF | 页面编辑 | merge-pdfs | VisualMerge |
+-| 2 | split | 拆分PDF | 页面编辑 | split-pages | VisualSplit |
+-| 3 | rotate | 旋转PDF | 页面编辑 | rotate-pdf/rotate-multi | VisualRotate |
+-| 4 | crop | 裁剪PDF | 页面编辑 | crop | VisualCrop |
+-| 5 | removePages | 删除页面 | 页面编辑 | remove-pages | VisualDelete |
+-| 6 | extractPages | 提取页面 | 页面编辑 | extract-pages | VisualExtract |
+-| 7 | watermark | 添加水印 | 水印标记 | add-watermark | VisualWatermark |
+-| 8 | addPageNumbers | 添加页码 | 水印标记 | add-page-numbers | VisualPageNumbers |
+-| 9 | encrypt | 加密PDF | 安全保护 | add-password | 通用Workspace |
+-| 10 | decrypt | 解密PDF | 安全保护 | remove-password | 通用Workspace |
+-| 11 | redact | 涂抹修订 | 安全保护 | redact/redact-area | VisualRedact |
+-| 12 | pdfToImages | PDF转图片 | 格式转换 | pdf/img | VisualPdfToImages |
+-| 13 | imagesToPdf | 图片转PDF | 格式转换 | img/pdf | VisualImagesToPdf |
+-| 14 | officeToPdf | Office转PDF | 格式转换 | file/pdf | 通用Workspace |
+-| 15 | pdfToWord | PDF转Word | 格式转换 | pdf/word | VisualPdfToWord 🆕 |
+-| 16 | pdfToExcel | PDF转Excel | 格式转换 | pdf/xlsx | VisualPdfToExcel 🆕 |
+-| 17 | pdfToText | PDF转纯文本 | 格式转换 | pdf/text | VisualPdfToText 🆕 |
+-| 18 | compress | 压缩PDF | 压缩修复 | compress-pdf | VisualCompress |
+-| 19 | extractImages | 提取图片 | 提取分析 | extract-images | VisualExtractImages 🆕 |
+-| 20 | getInfo | PDF信息 | 提取分析 | get-info-on-pdf | VisualPdfInfo 🆕 |
+-| 21 | removeBlanks | 去空白页 | 效率工具 | remove-blanks | VisualRemoveBlanks 🆕 |
+-
+----
+-
+-## 五、审查修复记录（2026-06-15）
+-
+-### 已修复（第1批+第2批）
+-| 编号 | 问题 | 修复 |
+-|------|------|------|
+-| CR-01 | 6个default import与named export冲突 | 改为命名导入 |
+-| CR-03 | useDropzone在条件return之后（Hooks规则） | Hooks移到路由之前 |
+-| CR-02 | 区域涂抹写入plain dict导致AttributeError | 改用DictionaryObject |
+-| CR-05 | 默认密码123456 | 拒绝空密码 |
+-| CR-04 | 提取/删除/拆分页码参数名不一致（pages/splitAfter→pageNumbers） | 前端对齐后端 |
+-| CR-04 | 页码参数startNumber→firstPage | 前端+后端对齐 |
+-| CR-04 | 位置参数从6个简化为bottom/top | 对齐后端实现 |
+-| CR-06 | pdfToImages/pageNumbers、imagesToPdf/fitOption、watermark/x,y后端不处理 | 前端移除 |
+-| CR-07 | compress/optimizeLevel后端不读取 | 前端移除 |
+-| CR-09 | MAX_FILE_SIZE代码存在但未生效 | get_files()中强制检查 |
+-| CR-12 | page_range_spec: 0-2→[-1,0,1], 3-1→[], x→ValueError | clamp到0, 拒绝反转,捕获异常 |
+-| CR-10 | extract_images循环异常吞掉 | 改用list(page.images.keys())+双重try |
+-| CR-11 | remove-blanks只检查文字层 | 增加page.images检查 |
+-| - | DPI无上限 | pdf_to_img上限300 |
+-| - | 4个Visual*文件编码乱码 | VisualPageNumbers/PdfToImages/ImagesToPdf/Redact重写 |
+-
+-### 未修复（需后续处理）
+-- 真正的涂抹修订需要PyMuPDF（当前是覆盖层，原文仍可提取）
+-- Docker/依赖配置不一致（requirements.txt缺少docx/openpyxl/pptx）
+-- CI、自动化测试、README缺失
+-- 组件架构可优化（大量Visual*重复代码）
+-- Object URL泄漏、请求取消、流水线错误处理
+-- themeStore未使用、无障碍缺失
+-
+----
+-
+-## 六、运行命令
++# FantasyCube 1.3.0 交接文档
+ 
+-```bash
+-# 前端开发
+-cd D:\个人AI工作站\pdf-toolbox-pro && npm run dev    # localhost:5173
++日期：2026-06-17
++
++基线：FantasyCube-fixed-1.2.1
++状态：第一版功能完成，后端及静态兼容前端已验证
++
++## 项目定位
++
++本地优先的 PDF Web/桌面工具箱。后端 Flask，前端 React/Vite。1.3.0 在原有 21 个工具基础上新增 OCR 与 PDF 修复，并将这类重任务放入可持久化任务系统。
++
++## 第一版组成
++
++1. **任务中心**：SQLite 状态、排队、进度、取消、重试、下载、删除、过期。
++2. **OCR**：OCRmyPDF 优先，Tesseract 回退。
++3. **隔离执行**：独立子进程、并发、超时、内存、CPU、输出大小和网络限制。
++4. **PDF 修复**：pikepdf/qpdf 优先，PyMuPDF 回退。
++5. **测试与集成**：14 项 pytest、静态任务面板和有序补丁。
++
++## 关键文件
++
++```text
++app/
++├── job_store.py                 # SQLite、调度、取消、重试、过期和监控
++├── job_worker.py                # 隔离 Worker、OCR、PDF 修复
++├── blueprints/jobs.py           # 任务 API
++├── server.py                    # 注册任务蓝图与限流例外
++├── utils.py                     # 用户数据目录、原有安全限制
++├── requirements-advanced.txt   # OCRmyPDF / pikepdf
++├── requirements-dev.txt        # pytest
++└── static/first-release.*      # 无依赖任务中心兼容层
++
++pdf-toolbox-pro/src/
++├── components/TaskCenter.jsx
++├── components/VisualAsyncJob.jsx
++└── utils/jobApi.js
++
++tests/
++├── conftest.py
++├── test_background_jobs.py
++├── test_core_regressions.py
++└── test_core_fixes.py
++```
++
++## 数据位置
++
++数据库不再写入程序安装目录。
++
++- Windows：`%LOCALAPPDATA%\FantasyCube`
++- macOS：`~/Library/Application Support/FantasyCube`
++- Linux：`$XDG_DATA_HOME/fantasycube` 或 `~/.local/share/fantasycube`
++- 可通过 `FANTASYCUBE_DATA_DIR` 覆盖。
++
++任务文件默认放在系统临时目录的 `pdf-toolbox/jobs` 下，过期时删除整个任务目录。
++
++## 数据库结构变化
++
++新增 `jobs` 表：
++
++```text
++id, operation, status, progress, message,
++original_name, output_name, input_path, output_path,
++params_json, pid, attempt, parent_id,
++created_at, started_at, finished_at, expires_at,
++error_code, error_message
++```
++
++留言数据库也迁移到用户数据目录。旧版程序目录里的 `messages.db` 不会自动迁移；需要保留旧留言时，手工复制到新数据目录并命名为 `messages.sqlite3`。
++
++## API 变化
++
++新增统一协议：
++
++```text
++POST   /api/v1/jobs
++GET    /api/v1/jobs
++GET    /api/v1/jobs/capabilities
++GET    /api/v1/jobs/{id}
++POST   /api/v1/jobs/{id}/cancel
++POST   /api/v1/jobs/{id}/retry
++GET    /api/v1/jobs/{id}/download
++DELETE /api/v1/jobs/{id}
++```
++
++同时保留：
++
++```text
++POST /api/v1/jobs/ocr
++POST /api/v1/jobs/repair
++```
+ 
+-# 前端构建
+-npm run build                                          # dist/
++## 安装与验证
+ 
+-# 部署到后端
+-Copy-Item dist\* D:\个人AI工作站\app\static\ -Recurse -Force
++```bash
++pip install -r app/requirements-dev.txt
++python -m pytest -q
++```
+ 
+-# 后端启动
+-cd D:\个人AI工作站\app && python server.py             # localhost:8082
++高级引擎：
+ 
+-# 打包 EXE
+-python -m PyInstaller FantasyCube.spec --noconfirm
++```bash
++pip install -r app/requirements-advanced.txt
+ ```
+ 
+----
+-
+-## 七、关键配置
+-
+-vite.config.js:
+-  server: { port: 5173, proxy: { '/api': 'http://localhost:8082' } }
+-
+-package.json dependencies:
+-  react 19.2.6, vite 8.0.12, tailwindcss 4.3.1, zustand 5.0.14,
+-  react-dropzone 15.0.0, lucide-react 1.18.0, pdfjs-dist 6.0.227
+-
+-requirements.txt:
+-  flask>=3.0, flask-cors>=4.0, pypdf>=4.0, pillow>=10.0,
+-  reportlab>=4.0, pypdfium2>=4.0, pdfplumber>=0.10,
+-  pytesseract>=0.3, gunicorn>=22.0
+-  缺失: python-docx, openpyxl, python-pptx（Office转换功能需要）
+-
+----
+-
+-## 八、验证状态
+-
+-✅ 后端4个蓝图 + utils.py 编译通过
+-✅ 前端 npm run build 成功（60模块，0错误）
+-✅ 24项审查修复测试通过
+-✅ 端点总数：25（精确匹配前端21工具 + 2预览 + 2可视化专用）
+-⚠  Office转换需要安装缺失的Python包
+-⚠  涂抹功能仅为覆盖层，不可用于真正数据删除
+-
+----
+-
+-## 九、文件清单
+-
+-### 后端（app/）
+-- server.py, utils.py, requirements.txt, Dockerfile
+-- blueprints/__init__.py, general.py, security.py, convert.py, misc.py, system.py
+-- messages.db
+-
+-### 前端（pdf-toolbox-pro/）
+-- package.json, vite.config.js, index.html
+-- src/main.jsx, src/App.jsx, src/index.css
+-- src/data/tools.js, src/data/icons.jsx
+-- src/utils/format.js
+-- src/hooks/useAPI.js, src/hooks/usePagePreview.js
+-- src/stores/fileStore.js, src/stores/pipelineStore.js, src/stores/themeStore.js
+-- src/components/Cover.jsx, HomeScreen.jsx, Sidebar.jsx
+-- src/components/Workspace.jsx, DropZone.jsx, ParameterForm.jsx
+-- src/components/PipelinePanel.jsx, MessagePanel.jsx
+-- src/components/CountUp.jsx, ShowcaseCard.jsx
+-- src/components/VisualShared.jsx
+-- src/components/VisualCrop.jsx, VisualPageTools.jsx, VisualMoreTools.jsx
+-- src/components/VisualMergeCompress.jsx, VisualExtraTools.jsx
+-- src/components/VisualPageNumbers.jsx, VisualRedact.jsx
+-- src/components/VisualPdfToImages.jsx, VisualImagesToPdf.jsx
+-- src/components/VisualPdfToWord.jsx, VisualPdfToExcel.jsx, VisualPdfToText.jsx
+-- src/components/VisualExtractImages.jsx, VisualRemoveBlanks.jsx, VisualPdfInfo.jsx
++当前验证：14 项 pytest 通过，Python 编译通过，静态兼容 JS 语法检查通过。
++
++## 部署约束
++
++- 推荐默认 Waitress 单机模式。
++- SQLite 原子领取已避免同一任务被多 Web 进程重复领取，但任务进程管理仍以单机文件系统为前提。
++- 多主机部署需要把 SQLite/本地目录替换成集中式数据库与对象存储。
++- Python Socket 禁用不是完整沙箱；面向公网处理不可信文件时仍应使用容器或系统沙箱。
++
++## 前端构建状态
++
++React 源码已完成。当前执行环境无法重新下载 npm 依赖，因此没有重新生成 Vite 主 bundle。为了确保交付版本立即可用，`app/static/index.html` 已接入无依赖任务面板；在正常环境重新构建后，React 版本会自动接管，兼容面板不会重复出现。
++
++## 已知限制
++
++- Tesseract 回退 OCR 会栅格化扫描页，不支持 PDF/A。
++- 高质量 OCR/PDF-A 需要 OCRmyPDF、Tesseract、Ghostscript/qpdf。
++- PyMuPDF 修复回退不支持真正线性化。
++- Office 高保真转换仍未实现。
++- 任务进度是阶段级进度，OCRmyPDF 内部逐页精确百分比尚未接入。
+diff --git a/PATCH_NOTES.md b/PATCH_NOTES.md
+index 02ebe43..6116f09 100644
+--- a/PATCH_NOTES.md
++++ b/PATCH_NOTES.md
+@@ -1,47 +1,85 @@
+-# FantasyCube 修复说明
++# FantasyCube 1.3.0 第一版升级说明
+ 
+-本补丁修复：
++基线：`FantasyCube-fixed-1.2.1`
+ 
+-- PDF 加密接口变量未初始化导致的 500 错误。
+-- 可视化涂抹坐标改为归一化坐标，后端按实际 PDF 页面尺寸换算。
+-- “拆分全部”现在返回每页一个 PDF 的 ZIP。
+-- 删除空白页改为同时检查文字、图片和矢量绘图，避免误删扫描页。
+-- 水印和页码按每个 PDF 页面的真实尺寸绘制，不再固定 A4。
+-- 水印参数、预览 DPI、渲染页数和像素数增加边界。
+-- 上传增加单文件、总大小和文件数量限制。
+-- 服务默认只监听 127.0.0.1；公开部署时显式设置 FANTASYCUBE_HOST。
+-- 留言删除默认仅本机可用，也可通过 FANTASYCUBE_ADMIN_TOKEN 设置 Bearer Token。
+-- 补充 pywebview 桌面模式依赖。
++## 1.3.0 新增
+ 
+-## 环境变量
++### 任务中心
+ 
+-- `FANTASYCUBE_HOST`：默认 `127.0.0.1`。
+-- `FANTASYCUBE_ORIGINS`：允许的跨域来源，逗号分隔。
+-- `FANTASYCUBE_ADMIN_TOKEN`：留言删除管理令牌。
+-- `FANTASYCUBE_MAX_FILE_SIZE`：单文件字节上限，默认 100 MiB。
+-- `FANTASYCUBE_MAX_TOTAL_UPLOAD_SIZE`：单次请求总上传上限，默认 200 MiB。
+-- `FANTASYCUBE_MAX_FILES`：单次文件数量上限，默认 50。
+-- `FANTASYCUBE_MAX_RENDER_TOTAL_PIXELS`：一次渲染的总像素预算，默认 1.2 亿。
++- SQLite 任务状态：`queued / launching / running / cancelling / completed / failed / cancelled / expired`。
++- 查询进度、取消、重试、下载、删除和历史记录。
++- 任务结果默认 24 小时后删除；过期后原输入、输出和 Worker 日志一并清理。
++- 数据库默认位于用户数据目录，程序目录可以只读。
++- SQLite 事务原子领取任务，降低多 Web 进程重复启动同一任务的风险。
+ 
+-## 前端构建
++### 隔离执行
++
++- OCR 和修复通过 `job_worker.py` 子进程执行。
++- 默认最多并行 2 个任务。
++- 墙钟超时、POSIX CPU/文件描述符/输出大小限制。
++- psutil 监控整个任务进程树内存。
++- Worker 默认禁止 Python 网络 Socket；外部原生程序不属于完整网络沙箱。
++
++### OCR
++
++- 优先 OCRmyPDF。
++- 回退至 Tesseract + pypdfium2 + pypdf。
++- 支持语言、纠偏、自动旋转、跳过已有文字页、PDF/PDF-A 参数。
++- PDF/A 在基础回退模式下会明确拒绝，不生成伪 PDF/A。
++
++### PDF 修复
++
++- 优先 pikepdf/qpdf 重建对象、交叉引用和对象流，并可线性化。
++- 回退至 PyMuPDF 的清理、垃圾回收和流压缩模式。
++- 输出完成后重新打开并验证页数。
++
++### 前端
++
++- React 任务中心、OCR/修复工作区及能力检测。
++- 已构建静态站点附加无依赖兼容面板，现有部署无需重新打包即可使用。
++- 正常 Vite 构建时 React 版自动接管，兼容面板不会重复显示。
++
++### 测试
++
++- pytest 回归套件。
++- 核心 1.2.1 修复继续纳入自动化测试。
++- 后台任务、OCR、修复、取消、重试、过期、统一 API 和原子领取均有覆盖。
++
++## 继承自 1.2.1 的修复
++
++- 加密变量初始化和 AES-256。
++- 真正区域涂抹及归一化坐标。
++- 拆分全部页面返回 ZIP。
++- 空白页识别保留图片与矢量页。
++- 水印和页码适配实际页面尺寸。
++- 上传、渲染和水印参数限制。
++- 默认仅监听本机；留言删除增加本机/令牌保护。
++
++## 安装
++
++基础功能：
+ 
+ ```bash
+-cd pdf-toolbox-pro
+-npm ci
+-npm run build
+-rm -rf ../app/static/*
+-cp -R dist/* ../app/static/
++pip install -r app/requirements.txt
+ ```
+ 
+-## 启动
++高级 OCR 和修复：
+ 
+ ```bash
+-cd app
+-python -m venv .venv
+-# Windows: .venv\Scripts\activate
+-# macOS/Linux: source .venv/bin/activate
+-pip install -r requirements.txt
+-python server.py
++pip install -r app/requirements-advanced.txt
+ ```
+ 
+-Office 转 PDF / PDF 转 Word 的“保留原版式”并未由本补丁解决。高保真转换应改用 LibreOffice headless、Microsoft Office 自动化或专业转换引擎。
++测试：
++
++```bash
++pip install -r app/requirements-dev.txt
++python -m pytest -q
++```
++
++## 验证结果
++
++- Python 编译检查：通过。
++- `node --check app/static/first-release.js`：通过。
++- pytest：14 项通过。
++- OCR 端到端：使用当前环境 Tesseract 回退模式通过。
++- 当前执行环境无法重新下载 npm 依赖，因此没有声称重新生成 Vite 主 bundle；无依赖兼容面板已实际接入 `app/static/index.html`。
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..2b30ac8
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,142 @@
++# FantasyCube PDF Toolbox 1.3.0
++
++本版本是在 1.2.1 修复版基础上完成的“第一版升级”，新增可持久化任务中心、OCR、PDF 修复、隔离子进程、超时/内存/并发限制，以及完整回归测试。
++
++## 新增功能
++
++- **任务中心**：排队、进度、取消、失败重试、历史记录、下载和删除。
++- **OCR**：优先使用 OCRmyPDF；未安装时回退到本机 Tesseract，输出可搜索 PDF。
++- **PDF 修复**：优先使用 pikepdf/qpdf；未安装时回退到 PyMuPDF。
++- **隔离执行**：OCR 和修复在独立 Python 子进程中运行，不阻塞 Flask 请求。
++- **资源保护**：全局并发、执行超时、CPU、内存、文件大小和输出大小限制。
++- **隐私清理**：输入、输出和日志默认在结果过期后统一删除。
++- **持久化状态**：SQLite 保存在用户数据目录，不再要求程序安装目录可写。
++- **多进程防重复领取**：SQLite 原子领取任务，避免多个 Web 进程重复启动同一任务。
++
++## 快速启动
++
++```bash
++cd app
++python -m venv .venv
++```
++
++Windows：
++
++```bat
++.venv\Scripts\activate
++pip install -r requirements.txt
++python server.py
++```
++
++macOS / Linux：
++
++```bash
++source .venv/bin/activate
++pip install -r requirements.txt
++python server.py
++```
++
++打开 `http://127.0.0.1:8082`。
++
++## 可选高级引擎
++
++```bash
++pip install -r requirements-advanced.txt
++```
++
++系统还需要安装：
++
++- OCR：Tesseract；OCRmyPDF 模式通常还需要 Ghostscript 和 qpdf。
++- 高级修复：pikepdf 自带对 qpdf 的 Python 封装能力。
++
++没有高级依赖时，程序仍能启动，并自动使用基础回退模式。
++
++## 任务 API
++
++统一创建接口：
++
++```text
++POST   /api/v1/jobs                 operation=ocr|repair + fileInput
++GET    /api/v1/jobs                 查询历史
++GET    /api/v1/jobs/{id}            查询进度
++POST   /api/v1/jobs/{id}/cancel     取消
++POST   /api/v1/jobs/{id}/retry      重试失败或取消的任务
++GET    /api/v1/jobs/{id}/download   下载结果
++DELETE /api/v1/jobs/{id}            删除任务及文件
++GET    /api/v1/jobs/capabilities    查看本机引擎能力
++```
++
++兼容接口：
++
++```text
++POST /api/v1/jobs/ocr
++POST /api/v1/jobs/repair
++```
++
++状态协议：
++
++```text
++queued → launching → running → completed
++                           ↘ failed
++queued / launching / running → cancelling → cancelled
++completed / failed / cancelled → expired
++```
++
++## 环境变量
++
++| 变量 | 默认值 | 作用 |
++|---|---:|---|
++| `FANTASYCUBE_HOST` | `127.0.0.1` | 服务监听地址 |
++| `FANTASYCUBE_DATA_DIR` | 用户数据目录 | SQLite 持久化目录 |
++| `FANTASYCUBE_JOB_ROOT` | 系统临时目录 | 任务输入、输出和日志目录 |
++| `FANTASYCUBE_MAX_CONCURRENT_JOBS` | `2` | 全局并行任务数 |
++| `FANTASYCUBE_JOB_TIMEOUT` | `1800` | 单任务墙钟超时（秒） |
++| `FANTASYCUBE_JOB_CPU_SECONDS` | `1200` | POSIX CPU 时间限制 |
++| `FANTASYCUBE_JOB_MEMORY_MB` | `2048` | 任务进程树内存上限 |
++| `FANTASYCUBE_JOB_MAX_OUTPUT_MB` | `1024` | POSIX 输出文件上限 |
++| `FANTASYCUBE_JOB_TTL_HOURS` | `24` | 任务文件保存时长 |
++| `FANTASYCUBE_JOB_HISTORY_LIMIT` | `200` | 最大历史查询条数 |
++| `FANTASYCUBE_JOB_ALLOW_NETWORK` | `0` | 是否允许 Python Worker 建立网络连接 |
++| `FANTASYCUBE_DISABLE_RATE_LIMIT` | `0` | 仅测试/受控环境关闭限流 |
++
++## 测试
++
++```bash
++pip install -r app/requirements-dev.txt
++python -m pytest -q
++```
++
++当前测试覆盖：
++
++- 原有加密、拆分、空白页、页面尺寸、水印、页码、涂抹和预览回归。
++- 修复任务端到端。
++- OCR 端到端（本机存在 OCR 引擎时）。
++- 统一创建协议、历史记录、取消、重试、过期清理和原子任务领取。
++- 非 PDF 上传拒绝。
++
++## 前端说明
++
++React 源码已经包含任务中心与 OCR/修复页面。`app/static` 还附带一个无依赖兼容任务面板，因此无需重新构建前端即可使用第一版功能。
++
++在正常 Node.js 网络环境中重新构建：
++
++```bash
++cd pdf-toolbox-pro
++npm ci
++npm run build
++rm -rf ../app/static/*
++cp -R dist/* ../app/static/
++```
++
++React 应用启动后会设置功能标记，兼容面板会自动停止挂载，不会重复显示。
++
++## 安全边界
++
++子进程、资源限制和 Python Socket 禁用是“本地应用级隔离”，**不是完整恶意文件沙箱**。公开处理不可信 PDF 时，仍应将 Worker 放入无网络、非 root、只读根文件系统的容器或操作系统沙箱。
++
++## 已知限制
++
++- Tesseract 回退模式会栅格化需要 OCR 的页面，且不支持 PDF/A。
++- PDF/A 需要 OCRmyPDF 及其系统依赖。
++- PyMuPDF 修复回退模式不提供真正的线性化输出。
++- Office 与 PDF 的高保真转换仍未解决；现有功能更接近内容提取。
+diff --git a/TEST_REPORT.md b/TEST_REPORT.md
+new file mode 100644
+index 0000000..10cccfd
+--- /dev/null
++++ b/TEST_REPORT.md
+@@ -0,0 +1,80 @@
++# FantasyCube 1.3.0 验证报告
++
++验证日期：2026-06-17
++
++## 环境
++
++```text
++Python 3.13.5
++Node.js v22.16.0
++Tesseract 5.5.0
++Flask 3.1.3
++PyMuPDF 1.26.7
++pypdf 5.9.0
++```
++
++当前环境未安装 OCRmyPDF 和 pikepdf，因此端到端验证分别覆盖了 Tesseract OCR 回退模式与 PyMuPDF 修复回退模式。
++
++## 自动化测试
++
++命令：
++
++```bash
++python -m pytest -q
++```
++
++结果：
++
++```text
++..............                                                           [100%]
++14 passed
++```
++
++覆盖范围：
++
++- PDF 加密、拆分全部、空白页识别。
++- 不同页面尺寸的页码和水印。
++- 归一化坐标真正涂抹。
++- 页面预览资源路径。
++- PDF 修复任务端到端。
++- OCR 可搜索文字层端到端。
++- 任务历史、统一创建协议、取消、重试、过期清理和原子领取。
++- 非 PDF 上传拒绝。
++- 已构建静态页面加载无依赖任务中心。
++
++## 语法与编译检查
++
++```bash
++python -m compileall -q app
++node --check app/static/first-release.js
++node --check pdf-toolbox-pro/public/first-release.js
++```
++
++结果：全部通过。
++
++## 补丁验证
++
++有序补丁：
++
++```bash
++git am --keep-cr integration/patches/*.patch
++```
++
++结果：在全新 `FantasyCube-fixed-1.2.1` 基线上应用成功。
++
++单文件补丁：
++
++```bash
++git apply --check integration/FantasyCube-1.2.1-to-1.3.0.patch
++```
++
++结果：检查通过。
++
++## 前端构建说明
++
++当前执行环境无法从 npm 仓库重新获取依赖，因此没有重新生成 React/Vite 主 bundle。以下两层代码均已交付：
++
++1. 完整 React 任务中心源码。
++2. 已接入 `app/static/index.html` 的无依赖兼容任务面板。
++
++兼容面板已通过 JavaScript 语法检查和 Flask 静态路由测试，部署后可直接创建、查看、取消、重试和下载任务。正常环境重新执行 Vite 构建后，React 版本会设置功能标记，兼容面板不会重复挂载。
+diff --git a/integration/README.md b/integration/README.md
+new file mode 100644
+index 0000000..228ce7d
+--- /dev/null
++++ b/integration/README.md
+@@ -0,0 +1,39 @@
++# 1.3.0 集成材料
++
++## 有序补丁
++
++从 `FantasyCube-fixed-1.2.1` 建立 Git 仓库后执行（基线部分源码使用 CRLF，因此保留 `--keep-cr`）：
++
++```bash
++git am --keep-cr integration/patches/*.patch
++```
++
++补丁顺序：
++
++1. 后台任务、隔离 Worker、OCR 与 PDF 修复。
++2. React 任务中心及无依赖静态兼容面板。
++3. pytest 回归测试。
++4. 文档和模块报告。
++
++## 单文件补丁
++
++不需要保留提交历史时：
++
++```bash
++git apply integration/FantasyCube-1.2.1-to-1.3.0.patch
++```
++
++## 模块报告
++
++`integration/reports/` 分别记录任务中心、OCR、隔离安全、PDF 修复、测试集成的文件、依赖、API、数据库变化和已知问题。
++
++## 集成提交
++
++```text
++8e81ff5 feat(jobs): add isolated OCR and PDF repair runtime
++2d816fb feat(ui): add task center and async OCR repair tools
++850bb76 test: cover background jobs and core PDF regressions
++最终提交 docs: add first release handoff and module reports
++```
++
++提交哈希来自交付时的临时集成仓库；应用 format-patch 后本地哈希可能不同。
+diff --git a/integration/reports/01-task-center.md b/integration/reports/01-task-center.md
+new file mode 100644
+index 0000000..b88eed1
+--- /dev/null
++++ b/integration/reports/01-task-center.md
+@@ -0,0 +1,33 @@
++# 任务中心模块报告
++
++## 修改文件
++
++- `app/job_store.py`
++- `app/blueprints/jobs.py`
++- `app/server.py`
++- `pdf-toolbox-pro/src/components/TaskCenter.jsx`
++- `pdf-toolbox-pro/src/utils/jobApi.js`
++
++## 实现
++
++SQLite 持久化任务；支持排队、启动、运行、取消、完成、失败、过期；支持取消、重试、历史、下载和删除。任务由 SQLite 事务原子领取，并使用 `attempt`、`parent_id` 记录重试链。
++
++## 依赖
++
++新增 `psutil>=5.9`，用于监控 Worker 进程树内存。
++
++## 数据库变化
++
++新增 `jobs` 表；默认数据库为用户数据目录的 `jobs.sqlite3`。
++
++## API 变化
++
++新增 `/api/v1/jobs` 统一创建/查询接口及任务生命周期接口。
++
++## 测试
++
++`test_job_history_contains_submitted_task`、`test_generic_job_protocol`、`test_cancel_queued_job_and_retry`、`test_expired_job_files_are_removed`、`test_job_claim_is_atomic`。
++
++## 已知问题
++
++进度为阶段级，不是所有底层引擎的逐页精确进度。
+diff --git a/integration/reports/02-ocr.md b/integration/reports/02-ocr.md
+new file mode 100644
+index 0000000..cd07117
+--- /dev/null
++++ b/integration/reports/02-ocr.md
+@@ -0,0 +1,28 @@
++# OCR 模块报告
++
++## 修改文件
++
++- `app/job_worker.py`
++- `app/blueprints/jobs.py`
++- `app/requirements-advanced.txt`
++- `pdf-toolbox-pro/src/components/VisualAsyncJob.jsx`
++
++## 实现
++
++优先 OCRmyPDF；不存在时使用 Tesseract、pypdfium2 和 pypdf 生成可搜索 PDF。支持语言、纠偏、自动旋转、跳过已有文字页、优化级别和 PDF/PDF-A 输出选择。
++
++## 依赖
++
++基础依赖已有 `pytesseract`、`pypdfium2`。高级依赖新增 `ocrmypdf>=16.0`；系统需安装 Tesseract，并按 OCRmyPDF 平台要求安装外部工具。
++
++## API 变化
++
++`POST /api/v1/jobs/ocr`，或 `POST /api/v1/jobs` 且 `operation=ocr`。
++
++## 测试
++
++`test_ocr_job_when_engine_available`：当前环境使用 `/usr/bin/tesseract` 回退模式完成 OCR，并验证输出存在可搜索文字层。
++
++## 已知问题
++
++回退模式会栅格化 OCR 页面，不支持 PDF/A；默认 `chi_sim+eng` 需要本机安装对应语言数据。
+diff --git a/integration/reports/03-isolation.md b/integration/reports/03-isolation.md
+new file mode 100644
+index 0000000..be83b01
+--- /dev/null
++++ b/integration/reports/03-isolation.md
+@@ -0,0 +1,31 @@
++# 隔离与安全模块报告
++
++## 修改文件
++
++- `app/job_store.py`
++- `app/job_worker.py`
++- `app/utils.py`
++- `app/server.py`
++
++## 实现
++
++- 每个重任务使用独立 Python 子进程。
++- POSIX CPU、文件描述符、输出大小和 Core Dump 限制。
++- psutil 监控整个进程树内存。
++- 墙钟超时后终止进程组。
++- 默认禁止 Worker 创建 Python 网络 Socket。
++- 并发数量由 SQLite 全局任务状态控制。
++- 任务文件按 TTL 自动清理。
++- 测试模式和显式环境变量可关闭 HTTP 限流，避免任务轮询被 429 误伤。
++
++## 数据变化
++
++持久化数据库迁移到用户可写目录；任务输入/输出保留在临时目录。
++
++## 测试
++
++取消、过期清理、非法上传和原子领取均已覆盖。
++
++## 已知问题
++
++Python Socket 拦截无法约束外部原生工具；这不是完整恶意文件沙箱。公网场景仍需容器、非 root、无网络和只读根文件系统。
+diff --git a/integration/reports/04-pdf-repair.md b/integration/reports/04-pdf-repair.md
+new file mode 100644
+index 0000000..1fd1455
+--- /dev/null
++++ b/integration/reports/04-pdf-repair.md
+@@ -0,0 +1,23 @@
++# PDF 修复模块报告
++
++## 修改文件
++
++- `app/job_worker.py`
++- `app/blueprints/jobs.py`
++- `app/requirements-advanced.txt`
++
++## 实现
++
++优先用 pikepdf/qpdf 重建对象、交叉引用和对象流，并按选项线性化；缺少 pikepdf 时使用 PyMuPDF 清理无效对象、压缩流并重新保存。输出完成后重新打开并验证页数。
++
++## API 变化
++
++`POST /api/v1/jobs/repair`，或统一接口 `operation=repair`。
++
++## 测试
++
++`test_repair_job_end_to_end` 验证异步状态、下载和输出页数。
++
++## 已知问题
++
++PyMuPDF 回退模式不提供真正线性化；加密 PDF 需先解密。
+diff --git a/integration/reports/05-tests-integration.md b/integration/reports/05-tests-integration.md
+new file mode 100644
+index 0000000..d1c45e3
+--- /dev/null
++++ b/integration/reports/05-tests-integration.md
+@@ -0,0 +1,29 @@
++# 测试与集成报告
++
++## 测试文件
++
++- `tests/conftest.py`：使用独立临时数据目录和数据库。
++- `tests/test_background_jobs.py`：任务系统、OCR、修复和生命周期。
++- `tests/test_core_regressions.py`：1.2.1 核心修复回归和静态任务面板。
++- `tests/test_core_fixes.py`：保留命令行烟雾测试。
++
++## 执行结果
++
++```text
++14 passed
++```
++
++附加检查：
++
++```text
++python -m compileall -q app        通过
++node --check app/static/first-release.js  通过
++```
++
++## 前端集成
++
++React 源码已加入任务中心。由于执行环境无法重新获取 npm 包，主 Vite bundle 未重新生成；交付中加入无依赖静态兼容面板并通过 Flask 路由测试，保证部署后可立即创建和管理任务。
++
++## 回归范围
++
++加密、拆分全部、去空白页、页面尺寸、水印、页码、真正涂抹、预览、任务历史、统一 API、取消、重试、过期清理、原子领取、OCR、修复和静态面板。
+diff --git a/pdf-toolbox-pro/README.md b/pdf-toolbox-pro/README.md
+index a36934d..83d4cf8 100644
+--- a/pdf-toolbox-pro/README.md
++++ b/pdf-toolbox-pro/README.md
+@@ -1,16 +1,23 @@
+-# React + Vite
++# FantasyCube 前端源码
+ 
+-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
++React 19 + Vite + Tailwind CSS。第一版新增：
+ 
+-Currently, two official plugins are available:
++- `TaskCenter.jsx`：任务历史、进度、取消、重试、下载和删除。
++- `VisualAsyncJob.jsx`：OCR/PDF 修复任务创建页。
++- `src/utils/jobApi.js`：统一任务 API 客户端。
++- `public/first-release.js`：已构建静态页面的无依赖兼容入口。
+ 
+-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
++开发：
+ 
+-## React Compiler
++```bash
++npm ci
++npm run dev
++```
+ 
+-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
++构建：
+ 
+-## Expanding the ESLint configuration
++```bash
++npm run build
++```
+ 
+-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
++构建完成后，将 `dist/` 同步到 `../app/static/`。React 版本运行时会设置 `data-fc-tasks="react"`，因此兼容入口不会重复创建任务面板。
+-- 
+2.47.3
+

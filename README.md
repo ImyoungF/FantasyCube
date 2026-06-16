@@ -1,0 +1,284 @@
+# FantasyCube · 本地 PDF 工作台
+
+[![Version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com)
+[![Python](https://img.shields.io/badge/python-3.10+-blue)](https://python.org)
+[![React](https://img.shields.io/badge/react-19-61dafb)](https://react.dev)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-29%20collected-brightgreen)](tests/)
+
+> 一个完全在本机运行的 PDF 工具箱。React 前端 + Flask 后端，支持 27 种 PDF 操作、智能压缩、OCR、自动化流水线和任务队列。
+
+[中文文档](README.md) · [API 文档](https://fantasycube.top/api/docs) · [在线演示](https://fantasycube.top)
+
+---
+
+## 为什么选择 FantasyCube
+
+- **完全本地** — 你的 PDF 永远不会离开你的电脑
+- **27 种工具** — 合并、拆分、旋转、水印、加密、OCR、压缩、格式转换...
+- **智能压缩** — 多候选竞赛 + 清晰度守门，在体积和质量间自动寻找最优解
+- **自动化流水线** — 像搭积木一样组合处理步骤，一键批量执行
+- **任务队列** — 异步后台处理，可取消、重试，结果自动过期清理
+- **AI Agent 友好** — 完整的 AGENTS.md 指引，让 AI 助手理解你的项目
+
+---
+
+## 架构
+
+```mermaid
+graph LR
+    A[React 19 + Vite] --> B[Flask REST API]
+    B --> C[PDF 引擎层]
+    C --> D[pypdf / PyMuPDF]
+    C --> E[Tesseract OCR]
+    C --> F[Ghostscript]
+    C --> G[LibreOffice]
+    B --> H[任务队列]
+    H --> I[SQLite 持久化]
+    H --> J[隔离 Worker 子进程]
+```
+
+**前端**：React 19 + Vite 8 + TailwindCSS 4 + Zustand 状态管理  
+**后端**：Flask + 5 蓝图（25+ REST 端点）  
+**任务引擎**：异步 Worker、并发控制、资源隔离、超时保护  
+**存储**：SQLite 用户数据目录，无需管理员权限  
+
+---
+
+## 快速启动
+
+### 1. 克隆并安装
+
+```bash
+git clone https://github.com/YOUR_USERNAME/FantasyCube.git
+cd FantasyCube/app
+python -m venv .venv
+```
+
+### 2. 安装依赖
+
+**Windows：**
+```bat
+.venv\Scripts\activate
+pip install -r requirements.txt
+python server.py
+```
+
+**macOS / Linux：**
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+python server.py
+```
+
+### 3. 打开浏览器
+
+```
+http://127.0.0.1:8082
+```
+
+### 4. 可选：安装高级引擎
+
+```bash
+pip install -r requirements-advanced.txt
+```
+
+| 引擎 | 作用 | 安装方式 |
+|------|------|---------|
+| Tesseract OCR | 扫描件文字识别 | `apt install tesseract-ocr` |
+| Ghostscript | 智能压缩 / PDF/A | `apt install ghostscript` |
+| LibreOffice | Office 高保真转 PDF | `apt install libreoffice-core` |
+
+未安装时自动回退基础模式，不影响核心功能。
+
+---
+
+## 功能一览
+
+| 分类 | 工具 |
+|------|------|
+| **页面编辑** | 合并 PDF、拆分、旋转、裁剪、删除页面、提取页面、页面工作台 |
+| **水印标记** | 添加水印、添加页码 |
+| **安全保护** | 加密、解密、涂抹修订、隐私清理 |
+| **格式转换** | PDF 转图片/Word/Excel/文本、图片转 PDF、Office 转 PDF、PDF/A 归档 |
+| **压缩修复** | 智能压缩（4 种模式）、PDF 修复 |
+| **提取分析** | OCR 文字识别、提取图片、PDF 属性查看 |
+| **效率工具** | 批量工作流、去空白页 |
+
+---
+
+## 智能压缩
+
+FantasyCube 的压缩不是简单的参数调节，而是一个**多候选竞赛系统**：
+
+```
+原始文件
+  ├── 无损结构优化
+  ├── 300 DPI 候选
+  ├── 240 DPI 候选
+  ├── 200 DPI 候选
+  └── 积极图片压缩候选
+
+       ↓ 清晰度守门 ↓
+
+  页面数不变？  尺寸不变？  文字层保留？
+  亮度相似度 > 阈值？  边缘清晰度 > 阈值？
+  颜色还原度 > 阈值？  体积确实缩小？
+
+       ↓ 通过的候选 ↓
+
+  选择体积最小 + 质量最优 → 输出
+  全部未通过 → 回退无损结果或原始文件
+```
+
+四种模式：**无损优化** | **智能压缩**（推荐） | **均衡压缩** | **强力压缩**
+
+---
+
+## API 概览
+
+### 任务系统（统一异步接口）
+
+```text
+POST   /api/v1/jobs/{operation}     提交任务
+GET    /api/v1/jobs                  查询历史
+GET    /api/v1/jobs/{id}             查询进度
+POST   /api/v1/jobs/{id}/cancel      取消任务
+POST   /api/v1/jobs/{id}/retry       重试任务
+GET    /api/v1/jobs/{id}/download    下载结果
+DELETE /api/v1/jobs/{id}             删除任务
+GET    /api/v1/jobs/capabilities     引擎能力检测
+```
+
+### 实时同步接口
+
+```text
+POST /api/v1/general/merge-pdfs     POST /api/v1/security/add-watermark
+POST /api/v1/general/split-pages    POST /api/v1/security/add-password
+POST /api/v1/general/rotate-pdf     POST /api/v1/security/redact
+POST /api/v1/convert/pdf/img        POST /api/v1/misc/compress-pdf
+POST /api/v1/convert/img/pdf        POST /api/v1/misc/add-page-numbers
+... 共 25 个端点
+```
+
+完整文档访问 `http://127.0.0.1:8082/api/docs`
+
+---
+
+## 环境变量
+
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `FANTASYCUBE_HOST` | `127.0.0.1` | 监听地址 |
+| `FANTASYCUBE_DATA_DIR` | 用户数据目录 | SQLite 位置 |
+| `FANTASYCUBE_MAX_CONCURRENT_JOBS` | `2` | 并行任务数 |
+| `FANTASYCUBE_JOB_TIMEOUT` | `1800` | 任务超时（秒） |
+| `FANTASYCUBE_JOB_MEMORY_MB` | `2048` | Worker 内存上限 |
+| `FANTASYCUBE_JOB_TTL_HOURS` | `24` | 结果保留时长 |
+| `FANTASYCUBE_JOB_HISTORY_LIMIT` | `200` | 历史记录上限 |
+
+---
+
+## 前端开发
+
+```bash
+cd pdf-toolbox-pro
+npm ci
+npm run dev        # 开发模式 → localhost:5173
+npm run build      # 生产构建 → dist/
+```
+
+构建后同步到 Flask 静态目录：
+
+```bash
+rm -rf ../app/static/assets
+cp -R dist/* ../app/static/
+```
+
+---
+
+## 测试
+
+```bash
+pip install -r app/requirements-dev.txt
+pytest -v
+```
+
+```
+tests/
+├── test_core_regressions.py    # 核心功能回归
+├── test_background_jobs.py     # 任务系统端到端
+├── test_quality_compression.py # 压缩质量守卫
+├── test_second_release.py      # Office/PDFA/工作流
+├── test_core_fixes.py          # 独立 smoke test
+└── conftest.py                 # 共享 fixtures
+```
+
+---
+
+## 项目结构
+
+```
+FantasyCube/
+├── app/                    # Flask 后端
+│   ├── server.py           # 入口
+│   ├── utils.py            # PDF 处理核心
+│   ├── compression_engine.py  # 智能压缩
+│   ├── job_store.py        # 任务持久化
+│   ├── job_worker.py       # 隔离 Worker
+│   ├── job_operations.py   # 任务执行逻辑
+│   ├── blueprints/         # API 蓝图（6 模块）
+│   ├── static/             # 前端构建产物
+│   └── requirements.txt
+├── pdf-toolbox-pro/        # React 前端
+│   ├── src/
+│   │   ├── components/     # UI 组件
+│   │   ├── data/           # 工具定义 + 图标
+│   │   ├── hooks/          # 自定义 Hooks
+│   │   ├── stores/         # Zustand 状态
+│   │   └── utils/
+│   └── package.json
+├── tests/                  # pytest 测试
+├── integration/            # 补丁 + 报告
+├── deploy/                 # 部署脚本
+├── AGENTS.md               # AI Agent 指南
+├── LICENSE                 # MIT
+└── README.md
+```
+
+---
+
+## 给 AI Agent 的说明
+
+本项目包含完整的 `AGENTS.md`，告诉 AI 编程助手如何：
+
+- 理解代码结构和架构
+- 添加新的 PDF 工具
+- 遵循编码规范和测试流程
+- 构建和部署
+
+如果你使用 Codex、Claude Code、Cursor 或其他 AI 编程工具，直接把项目交给它即可。
+
+---
+
+## 贡献
+
+欢迎贡献！请先阅读 [AGENTS.md](AGENTS.md) 了解代码规范。
+
+1. Fork 本项目
+2. 创建特性分支 (`git checkout -b feature/amazing-feature`)
+3. 提交更改 (`git commit -m 'Add some amazing feature'`)
+4. 推送到分支 (`git push origin feature/amazing-feature`)
+5. 创建 Pull Request
+
+---
+
+## 安全声明
+
+子进程隔离和资源限制属于应用级保护，不适合处理来自完全不可信来源的恶意 PDF。生产部署建议配合容器或虚拟机沙箱。
+
+---
+
+## 许可证
+
+[MIT](LICENSE) © 2026 FantasyCube
