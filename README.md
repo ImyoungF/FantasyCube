@@ -10,7 +10,7 @@
 
 > 一个完全在本机运行的 PDF 工具箱。React 19 前端 + Flask 后端，支持 27 种 PDF 操作、智能压缩、OCR、自动化流水线和任务队列。
 
-[中文文档](README.md) · [API 文档](https://fantasycube.top/api/docs) · [在线演示](https://fantasycube.top) · [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
+[中文文档](README.md) · [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
 
 ---
 
