@@ -1,0 +1,31 @@
+# Changelog
+
+## [1.0.0] — 2026-06-16
+
+### 首次开源发布
+
+FantasyCube 是一个完全在本机运行的 PDF 工具箱，React 19 前端 + Flask 后端。
+
+#### 核心功能
+
+- **27 种 PDF 工具**：合并、拆分、旋转、裁剪、水印、加密、涂抹、OCR、格式转换...
+- **智能压缩**：4 种模式 + 多候选竞赛 + 清晰度守门
+- **任务中心**：异步队列、进度跟踪、取消/重试、自动过期
+- **自动化流水线**：拖拽组合处理步骤，一键批量执行
+- **隐私清理**：扫描并移除隐藏元数据、注释、链接
+- **Office 高保真转换**：LibreOffice 集成
+- **PDF/A 归档**：Ghostscript + veraPDF 验证
+
+#### 技术架构
+
+- React 19 + Vite 8 + TailwindCSS 4 + Zustand 前端
+- Flask + 5 蓝图 25+ REST 端点后端
+- 隔离 Worker 子进程：并发限制、超时、内存保护
+- SQLite 持久化任务状态
+- 完整 pytest 测试套件（29 项）
+
+#### 系统要求
+
+- Python 3.10+
+- Node.js 18+（仅前端开发需要）
+- 可选：Tesseract、Ghostscript、LibreOffice

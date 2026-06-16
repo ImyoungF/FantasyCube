@@ -1,14 +1,35 @@
 # FantasyCube · 本地 PDF 工作台
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com)
-[![Python](https://img.shields.io/badge/python-3.10+-blue)](https://python.org)
-[![React](https://img.shields.io/badge/react-19-61dafb)](https://react.dev)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com/ImyoungF/FantasyCube/releases)
+[![Python](https://img.shields.io/badge/python-3.10+-blue?logo=python)](https://python.org)
+[![React](https://img.shields.io/badge/react-19-61dafb?logo=react)](https://react.dev)
+[![Flask](https://img.shields.io/badge/flask-3.x-black?logo=flask)](https://flask.palletsprojects.com/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-29%20collected-brightgreen)](tests/)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-> 一个完全在本机运行的 PDF 工具箱。React 前端 + Flask 后端，支持 27 种 PDF 操作、智能压缩、OCR、自动化流水线和任务队列。
+> 一个完全在本机运行的 PDF 工具箱。React 19 前端 + Flask 后端，支持 27 种 PDF 操作、智能压缩、OCR、自动化流水线和任务队列。
 
-[中文文档](README.md) · [API 文档](https://fantasycube.top/api/docs) · [在线演示](https://fantasycube.top)
+[中文文档](README.md) · [API 文档](https://fantasycube.top/api/docs) · [在线演示](https://fantasycube.top) · [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
+
+---
+
+## 目录
+
+- [为什么选择 FantasyCube](#为什么选择-fantasycube)
+- [快速启动](#快速启动)
+- [架构](#架构)
+- [功能一览](#功能一览)
+- [智能压缩](#智能压缩)
+- [API 概览](#api-概览)
+- [环境变量](#环境变量)
+- [前端开发](#前端开发)
+- [测试](#测试)
+- [项目结构](#项目结构)
+- [给 AI Agent 的说明](#给-ai-agent-的说明)
+- [贡献](#贡献)
+- [安全声明](#安全声明)
+- [许可证](#许可证)
 
 ---
 
@@ -19,29 +40,7 @@
 - **智能压缩** — 多候选竞赛 + 清晰度守门，在体积和质量间自动寻找最优解
 - **自动化流水线** — 像搭积木一样组合处理步骤，一键批量执行
 - **任务队列** — 异步后台处理，可取消、重试，结果自动过期清理
-- **AI Agent 友好** — 完整的 AGENTS.md 指引，让 AI 助手理解你的项目
-
----
-
-## 架构
-
-```mermaid
-graph LR
-    A[React 19 + Vite] --> B[Flask REST API]
-    B --> C[PDF 引擎层]
-    C --> D[pypdf / PyMuPDF]
-    C --> E[Tesseract OCR]
-    C --> F[Ghostscript]
-    C --> G[LibreOffice]
-    B --> H[任务队列]
-    H --> I[SQLite 持久化]
-    H --> J[隔离 Worker 子进程]
-```
-
-**前端**：React 19 + Vite 8 + TailwindCSS 4 + Zustand 状态管理  
-**后端**：Flask + 5 蓝图（25+ REST 端点）  
-**任务引擎**：异步 Worker、并发控制、资源隔离、超时保护  
-**存储**：SQLite 用户数据目录，无需管理员权限  
+- **AI Agent 友好** — 完整的 [AGENTS.md](AGENTS.md) 指引，让 AI 助手理解你的项目
 
 ---
 
@@ -50,7 +49,7 @@ graph LR
 ### 1. 克隆并安装
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/FantasyCube.git
+git clone https://github.com/ImyoungF/FantasyCube.git
 cd FantasyCube/app
 python -m venv .venv
 ```
@@ -90,6 +89,28 @@ pip install -r requirements-advanced.txt
 | LibreOffice | Office 高保真转 PDF | `apt install libreoffice-core` |
 
 未安装时自动回退基础模式，不影响核心功能。
+
+---
+
+## 架构
+
+```mermaid
+graph LR
+    A[React 19 + Vite] --> B[Flask REST API]
+    B --> C[PDF 引擎层]
+    C --> D[pypdf / PyMuPDF]
+    C --> E[Tesseract OCR]
+    C --> F[Ghostscript]
+    C --> G[LibreOffice]
+    B --> H[任务队列]
+    H --> I[SQLite 持久化]
+    H --> J[隔离 Worker 子进程]
+```
+
+**前端**：React 19 + Vite 8 + TailwindCSS 4 + Zustand 状态管理  
+**后端**：Flask + 5 蓝图（25+ REST 端点）  
+**任务引擎**：异步 Worker、并发控制、资源隔离、超时保护  
+**存储**：SQLite 用户数据目录，无需管理员权限  
 
 ---
 
@@ -242,6 +263,9 @@ FantasyCube/
 ├── integration/            # 补丁 + 报告
 ├── deploy/                 # 部署脚本
 ├── AGENTS.md               # AI Agent 指南
+├── CONTRIBUTING.md         # 贡献指南
+├── CHANGELOG.md            # 更新日志
+├── SECURITY.md             # 安全策略
 ├── LICENSE                 # MIT
 └── README.md
 ```
@@ -250,7 +274,7 @@ FantasyCube/
 
 ## 给 AI Agent 的说明
 
-本项目包含完整的 `AGENTS.md`，告诉 AI 编程助手如何：
+本项目包含完整的 [AGENTS.md](AGENTS.md)，告诉 AI 编程助手如何：
 
 - 理解代码结构和架构
 - 添加新的 PDF 工具
@@ -263,11 +287,11 @@ FantasyCube/
 
 ## 贡献
 
-欢迎贡献！请先阅读 [AGENTS.md](AGENTS.md) 了解代码规范。
+欢迎贡献！请先阅读 [AGENTS.md](AGENTS.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 1. Fork 本项目
 2. 创建特性分支 (`git checkout -b feature/amazing-feature`)
-3. 提交更改 (`git commit -m 'Add some amazing feature'`)
+3. 提交更改 (`git commit -m "feat: Add some amazing feature"`)
 4. 推送到分支 (`git push origin feature/amazing-feature`)
 5. 创建 Pull Request
 
@@ -275,7 +299,7 @@ FantasyCube/
 
 ## 安全声明
 
-子进程隔离和资源限制属于应用级保护，不适合处理来自完全不可信来源的恶意 PDF。生产部署建议配合容器或虚拟机沙箱。
+子进程隔离和资源限制属于应用级保护，不适合处理来自完全不可信来源的恶意 PDF。生产部署建议配合容器或虚拟机沙箱。详见 [SECURITY.md](SECURITY.md)。
 
 ---
 
