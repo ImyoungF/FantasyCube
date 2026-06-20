@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { usePagePreview } from "../hooks/usePagePreview";
@@ -23,7 +24,7 @@ export function VisualSplit({ onBack }) {
     try {
       const fd = new FormData(); fd.append("fileInput", file);
       fd.append("pageNumbers", [...splitPoints].map(i => i+1).join(","));
-      const r = await fetch("/api/v1/general/split-pages", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/general/split-pages", { method: "POST", body: fd });
       if (!r.ok) throw new Error("拆分失败");
       const blob = await r.blob();
       downloadBlob(blob, "split.zip", r);
@@ -78,7 +79,7 @@ export function VisualWatermark({ onBack }) {
       const fd = new FormData(); fd.append("fileInput", file); fd.append("watermarkText", text);
       let x=0,y=0; if(position==="center"){x=300;y=420;} else if(position==="top"){x=300;y=100;} else if(position==="bottom"){x=300;y=740;} else if(position==="left"){x=50;y=420;} else if(position==="right"){x=550;y=420;}
       fd.append("x", String(x)); fd.append("y", String(y));
-      const r = await fetch("/api/v1/security/add-watermark", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/security/add-watermark", { method: "POST", body: fd });
       if (!r.ok) throw new Error("水印添加失败");
       const blob = await r.blob();
       downloadBlob(blob, "watermarked.pdf", r);

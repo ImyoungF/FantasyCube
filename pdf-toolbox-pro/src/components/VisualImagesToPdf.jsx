@@ -1,6 +1,7 @@
+import { apiFetch } from '../utils/apiFetch';
 import { ArrowLeft } from 'lucide-react';
 import { ToolIcon } from '../data/icons';
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useDropzone } from "react-dropzone";
 import { downloadBlob } from "../utils/downloadBlob";
 
@@ -8,11 +9,20 @@ export function VisualImagesToPdf({ onBack }) {
   const [images, setImages] = useState([]);
   const [processing, setProcessing] = useState(false);
   const dragIdx = useRef(-1);
+  const imagesRef = useRef([]);
   const [dragOver, setDragOver] = useState(-1);
   const onDrop = useCallback(a => {
     const imgs = a.filter(f => f.type.startsWith("image/"));
     if (imgs.length) setImages(prev => [...prev, ...imgs.map(f => ({ name:f.name,size:f.size,file:f,url:URL.createObjectURL(f) }))]);
   }, []);
+  useEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
+
+  useEffect(() => () => {
+    imagesRef.current.forEach(image => URL.revokeObjectURL(image.url));
+  }, []);
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: { "image/*": [".png",".jpg",".jpeg",".webp",".bmp"] } });
 
   const remove = (i) => { URL.revokeObjectURL(images[i].url); setImages(p=>p.filter((_,idx)=>idx!==i)); };
@@ -26,7 +36,7 @@ export function VisualImagesToPdf({ onBack }) {
     try {
       const fd = new FormData();
       images.forEach(img => fd.append("fileInput", img.file));
-      const r = await fetch("/api/v1/convert/img/pdf", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/convert/img/pdf", { method: "POST", body: fd });
       if (!r.ok) throw new Error("转换失败");
       const blob = await r.blob();
       downloadBlob(blob, "images.pdf", r);

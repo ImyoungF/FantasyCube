@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import {
   ArrowLeft,
@@ -14,24 +14,32 @@ import {
 import { ToolIcon } from '../data/icons';
 import { useFileStore } from '../stores/fileStore';
 import { useAPI } from '../hooks/useAPI';
-import VisualCrop from './VisualCrop';
-import { VisualRotate, VisualExtract, VisualDelete } from './VisualPageTools';
-import { VisualSplit, VisualWatermark } from './VisualMoreTools';
-import { VisualMerge, VisualCompress } from './VisualMergeCompress';
-import { VisualPdfToImages, VisualImagesToPdf, VisualPageNumbers, VisualRedact } from './VisualExtraTools';
 import { fmtSize } from '../utils/format';
-import { VisualPdfToWord } from './VisualPdfToWord';
-import { VisualPdfToExcel } from './VisualPdfToExcel';
-import { VisualPdfToText } from './VisualPdfToText';
-import { VisualExtractImages } from './VisualExtractImages';
-import { VisualRemoveBlanks } from './VisualRemoveBlanks';
-import { VisualPdfInfo } from './VisualPdfInfo';
-import VisualAsyncJob from './VisualAsyncJob';
 import VisualBatchWorkflow from './VisualBatchWorkflow';
-import VisualPrivacyClean from './VisualPrivacyClean';
-import VisualPdfA from './VisualPdfA';
-import VisualPageEditor from './VisualPageEditor';
-import VisualOfficeConvert from './VisualOfficeConvert';
+
+const VisualCrop = lazy(() => import('./VisualCrop'));
+const VisualAsyncJob = lazy(() => import('./VisualAsyncJob'));
+const VisualPrivacyClean = lazy(() => import('./VisualPrivacyClean'));
+const VisualPdfA = lazy(() => import('./VisualPdfA'));
+const VisualPageEditor = lazy(() => import('./VisualPageEditor'));
+const VisualOfficeConvert = lazy(() => import('./VisualOfficeConvert'));
+const VisualRotate = lazy(() => import('./VisualPageTools').then(module => ({ default: module.VisualRotate })));
+const VisualExtract = lazy(() => import('./VisualPageTools').then(module => ({ default: module.VisualExtract })));
+const VisualDelete = lazy(() => import('./VisualPageTools').then(module => ({ default: module.VisualDelete })));
+const VisualSplit = lazy(() => import('./VisualMoreTools').then(module => ({ default: module.VisualSplit })));
+const VisualWatermark = lazy(() => import('./VisualMoreTools').then(module => ({ default: module.VisualWatermark })));
+const VisualMerge = lazy(() => import('./VisualMergeCompress').then(module => ({ default: module.VisualMerge })));
+const VisualCompress = lazy(() => import('./VisualMergeCompress').then(module => ({ default: module.VisualCompress })));
+const VisualPdfToImages = lazy(() => import('./VisualExtraTools').then(module => ({ default: module.VisualPdfToImages })));
+const VisualImagesToPdf = lazy(() => import('./VisualExtraTools').then(module => ({ default: module.VisualImagesToPdf })));
+const VisualPageNumbers = lazy(() => import('./VisualExtraTools').then(module => ({ default: module.VisualPageNumbers })));
+const VisualRedact = lazy(() => import('./VisualExtraTools').then(module => ({ default: module.VisualRedact })));
+const VisualPdfToWord = lazy(() => import('./VisualPdfToWord').then(module => ({ default: module.VisualPdfToWord })));
+const VisualPdfToExcel = lazy(() => import('./VisualPdfToExcel').then(module => ({ default: module.VisualPdfToExcel })));
+const VisualPdfToText = lazy(() => import('./VisualPdfToText').then(module => ({ default: module.VisualPdfToText })));
+const VisualExtractImages = lazy(() => import('./VisualExtractImages').then(module => ({ default: module.VisualExtractImages })));
+const VisualRemoveBlanks = lazy(() => import('./VisualRemoveBlanks').then(module => ({ default: module.VisualRemoveBlanks })));
+const VisualPdfInfo = lazy(() => import('./VisualPdfInfo').then(module => ({ default: module.VisualPdfInfo })));
 
 export default function Workspace({ tool, onBack, onOpenTasks }) {
   const files = useFileStore(state => state.files);
@@ -53,32 +61,37 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
 
   const onDrop = useCallback(acceptedFiles => addFiles(acceptedFiles), [addFiles]);
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, noClick: false });
+  const lazyView = node => (
+    <Suspense fallback={<div className="workspace-loading"><LoaderCircle className="spin" size={24} /> 正在载入工具…</div>}>
+      {node}
+    </Suspense>
+  );
 
-  if (tool.id === 'pageEditor') return <VisualPageEditor onBack={onBack} onOpenTasks={onOpenTasks} />;
-  if (tool.id === 'batchWorkflow') return <VisualBatchWorkflow onBack={onBack} onOpenTasks={onOpenTasks} />;
-  if (tool.id === 'privacyClean') return <VisualPrivacyClean onBack={onBack} onOpenTasks={onOpenTasks} />;
-  if (tool.id === 'pdfa') return <VisualPdfA onBack={onBack} onOpenTasks={onOpenTasks} />;
-  if (tool.id === 'officeToPdf') return <VisualOfficeConvert onBack={onBack} onOpenTasks={onOpenTasks} />;
-  if (tool.id === 'crop') return <VisualCrop onBack={onBack} />;
-  if (tool.id === 'rotate') return <VisualRotate onBack={onBack} />;
-  if (tool.id === 'extractPages') return <VisualExtract onBack={onBack} />;
-  if (tool.id === 'removePages') return <VisualDelete onBack={onBack} />;
-  if (tool.id === 'split') return <VisualSplit onBack={onBack} />;
-  if (tool.id === 'watermark') return <VisualWatermark onBack={onBack} />;
-  if (tool.id === 'merge') return <VisualMerge onBack={onBack} />;
-  if (tool.id === 'compress') return <VisualCompress onBack={onBack} onOpenTasks={onOpenTasks} />;
-  if (tool.id === 'pdfToImages') return <VisualPdfToImages onBack={onBack} />;
-  if (tool.id === 'imagesToPdf') return <VisualImagesToPdf onBack={onBack} />;
-  if (tool.id === 'addPageNumbers') return <VisualPageNumbers onBack={onBack} />;
-  if (tool.id === 'redact') return <VisualRedact onBack={onBack} />;
-  if (tool.id === 'pdfToWord') return <VisualPdfToWord onBack={onBack} />;
-  if (tool.id === 'pdfToExcel') return <VisualPdfToExcel onBack={onBack} />;
-  if (tool.id === 'pdfToText') return <VisualPdfToText onBack={onBack} />;
-  if (tool.id === 'extractImages') return <VisualExtractImages onBack={onBack} />;
-  if (tool.id === 'removeBlanks') return <VisualRemoveBlanks onBack={onBack} />;
-  if (tool.id === 'getInfo') return <VisualPdfInfo onBack={onBack} />;
-  if (tool.id === 'ocr') return <VisualAsyncJob operation="ocr" onBack={onBack} onOpenTasks={onOpenTasks} />;
-  if (tool.id === 'repair') return <VisualAsyncJob operation="repair" onBack={onBack} onOpenTasks={onOpenTasks} />;
+  if (tool.id === 'pageEditor') return lazyView(<VisualPageEditor onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'batchWorkflow') return lazyView(<VisualBatchWorkflow onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'privacyClean') return lazyView(<VisualPrivacyClean onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'pdfa') return lazyView(<VisualPdfA onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'officeToPdf') return lazyView(<VisualOfficeConvert onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'crop') return lazyView(<VisualCrop onBack={onBack} />);
+  if (tool.id === 'rotate') return lazyView(<VisualRotate onBack={onBack} />);
+  if (tool.id === 'extractPages') return lazyView(<VisualExtract onBack={onBack} />);
+  if (tool.id === 'removePages') return lazyView(<VisualDelete onBack={onBack} />);
+  if (tool.id === 'split') return lazyView(<VisualSplit onBack={onBack} />);
+  if (tool.id === 'watermark') return lazyView(<VisualWatermark onBack={onBack} />);
+  if (tool.id === 'merge') return lazyView(<VisualMerge onBack={onBack} />);
+  if (tool.id === 'compress') return lazyView(<VisualCompress onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'pdfToImages') return lazyView(<VisualPdfToImages onBack={onBack} />);
+  if (tool.id === 'imagesToPdf') return lazyView(<VisualImagesToPdf onBack={onBack} />);
+  if (tool.id === 'addPageNumbers') return lazyView(<VisualPageNumbers onBack={onBack} />);
+  if (tool.id === 'redact') return lazyView(<VisualRedact onBack={onBack} />);
+  if (tool.id === 'pdfToWord') return lazyView(<VisualPdfToWord onBack={onBack} />);
+  if (tool.id === 'pdfToExcel') return lazyView(<VisualPdfToExcel onBack={onBack} />);
+  if (tool.id === 'pdfToText') return lazyView(<VisualPdfToText onBack={onBack} />);
+  if (tool.id === 'extractImages') return lazyView(<VisualExtractImages onBack={onBack} />);
+  if (tool.id === 'removeBlanks') return lazyView(<VisualRemoveBlanks onBack={onBack} />);
+  if (tool.id === 'getInfo') return lazyView(<VisualPdfInfo onBack={onBack} />);
+  if (tool.id === 'ocr') return lazyView(<VisualAsyncJob operation="ocr" onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'repair') return lazyView(<VisualAsyncJob operation="repair" onBack={onBack} onOpenTasks={onOpenTasks} />);
 
   const updateParam = (name, value) => setParams(current => ({ ...current, [name]: value }));
 

@@ -18,19 +18,38 @@ from typing import Any
 
 from werkzeug.utils import secure_filename
 
-from utils import APP_DATA_DIR, TMP
+from utils import APP_DATA_DIR
 
 APP_DIR = Path(__file__).resolve().parent
-JOB_ROOT = Path(os.environ.get("FANTASYCUBE_JOB_ROOT", str(TMP / "jobs"))).expanduser()
-JOB_ROOT.mkdir(parents=True, exist_ok=True)
+def _secure_mkdir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        path.chmod(0o700)
+    except OSError:
+        pass
+
+
+def _secure_file(path: Path) -> None:
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
+JOB_ROOT = Path(os.environ.get("FANTASYCUBE_JOB_ROOT", str(APP_DATA_DIR / "jobs"))).expanduser()
+_secure_mkdir(JOB_ROOT)
 DB_PATH = Path(os.environ.get("FANTASYCUBE_JOB_DB", str(APP_DATA_DIR / "jobs.sqlite3"))).expanduser()
-DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+_secure_mkdir(DB_PATH.parent)
 
 JOB_TIMEOUT_SECONDS = max(30, int(os.environ.get("FANTASYCUBE_JOB_TIMEOUT", "1800")))
 JOB_RESULT_TTL_HOURS = max(1, int(os.environ.get("FANTASYCUBE_JOB_TTL_HOURS", "24")))
 JOB_MEMORY_MB = max(256, int(os.environ.get("FANTASYCUBE_JOB_MEMORY_MB", "2048")))
 JOB_HISTORY_LIMIT = max(10, int(os.environ.get("FANTASYCUBE_JOB_HISTORY_LIMIT", "200")))
 MAX_CONCURRENT_JOBS = max(1, int(os.environ.get("FANTASYCUBE_MAX_CONCURRENT_JOBS", "2")))
+MAX_PENDING_JOBS = max(1, int(os.environ.get("FANTASYCUBE_MAX_PENDING_JOBS", "100")))
+JOB_STORAGE_LIMIT_MB = max(256, int(os.environ.get("FANTASYCUBE_JOB_STORAGE_LIMIT_MB", "4096")))
+JOB_MIN_FREE_MB = max(64, int(os.environ.get("FANTASYCUBE_JOB_MIN_FREE_MB", "512")))
+JOB_RECORD_RETENTION_DAYS = max(1, int(os.environ.get("FANTASYCUBE_JOB_RECORD_RETENTION_DAYS", "7")))
 
 _STATUS_TERMINAL = {"completed", "failed", "cancelled", "expired"}
 _STATUS_ACTIVE = {"launching", "running", "cancelling"}
@@ -39,6 +58,7 @@ OFFICE_EXTENSIONS = {".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", 
 _processes: dict[str, subprocess.Popen] = {}
 _launching: set[str] = set()
 _process_lock = threading.RLock()
+_capacity_lock = threading.RLock()
 
 
 def utc_now() -> str:
@@ -69,6 +89,7 @@ def _connect() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
+    _secure_file(DB_PATH)
     return conn
 
 
@@ -210,6 +231,70 @@ def update_job(job_id: str, **fields: Any) -> None:
         conn.execute(f"UPDATE jobs SET {columns} WHERE id=?", values)  # nosec B608
 
 
+def _upload_size(file_storage) -> int:
+    """Return upload size without consuming the stream."""
+    content_length = getattr(file_storage, "content_length", None)
+    if content_length not in (None, 0):
+        try:
+            return max(0, int(content_length))
+        except (TypeError, ValueError):
+            pass
+    stream = file_storage.stream
+    try:
+        position = stream.tell()
+        stream.seek(0, os.SEEK_END)
+        size = int(stream.tell())
+        stream.seek(position)
+        return max(0, size)
+    except (AttributeError, OSError, ValueError):
+        return 0
+
+
+def _job_root_size() -> int:
+    total = 0
+    for base, _dirs, filenames in os.walk(JOB_ROOT):
+        for filename in filenames:
+            try:
+                total += (Path(base) / filename).stat().st_size
+            except OSError:
+                continue
+    return total
+
+
+def _ensure_job_capacity(incoming_bytes: int = 0) -> None:
+    """Enforce queue, storage, and free-space limits before accepting a job."""
+    incoming_bytes = max(0, int(incoming_bytes or 0))
+    with _capacity_lock:
+        expire_jobs()
+        prune_job_history()
+        with _connect() as conn:
+            pending = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM jobs WHERE status NOT IN ('completed','failed','cancelled','expired')"
+                ).fetchone()[0]
+            )
+        if pending >= MAX_PENDING_JOBS:
+            raise ValueError(f"后台任务队列已满（最多 {MAX_PENDING_JOBS} 个待处理任务）")
+
+        storage_limit = JOB_STORAGE_LIMIT_MB * 1024 * 1024
+        if _job_root_size() + incoming_bytes > storage_limit:
+            raise ValueError(f"任务存储空间已达到上限（{JOB_STORAGE_LIMIT_MB} MiB）")
+
+        free_bytes = shutil.disk_usage(JOB_ROOT).free
+        required_free = JOB_MIN_FREE_MB * 1024 * 1024 + incoming_bytes
+        if free_bytes < required_free:
+            raise ValueError(f"磁盘可用空间不足，至少需要保留 {JOB_MIN_FREE_MB} MiB")
+
+
+def _secure_tree(root: Path) -> None:
+    _secure_mkdir(root)
+    for base, dirnames, filenames in os.walk(root):
+        for dirname in dirnames:
+            _secure_mkdir(Path(base) / dirname)
+        for filename in filenames:
+            _secure_file(Path(base) / filename)
+
+
 def _validate_pdf_header(path: Path) -> None:
     with path.open("rb") as handle:
         header = handle.read(1024)
@@ -225,8 +310,9 @@ def _save_upload(file_storage, destination: Path, *, require_pdf: bool = False, 
         suffix = ".pdf"
     if allowed_extensions is not None and suffix not in allowed_extensions:
         raise ValueError(f"不支持的文件格式：{suffix or '无扩展名'}")
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    _secure_mkdir(destination.parent)
     file_storage.save(str(destination))
+    _secure_file(destination)
     if require_pdf:
         _validate_pdf_header(destination)
     return original
@@ -256,7 +342,9 @@ def create_job(file_storage, operation: str, params: dict[str, Any]) -> dict[str
 
     job_id = uuid.uuid4().hex
     job_dir = JOB_ROOT / job_id
+    _ensure_job_capacity(_upload_size(file_storage))
     job_dir.mkdir(parents=True, exist_ok=False)
+    _secure_mkdir(job_dir)
     try:
         if operation == "office_convert":
             original = secure_filename(file_storage.filename or "document") or "document"
@@ -278,10 +366,13 @@ def create_multi_job(file_storages, operation: str, params: dict[str, Any]) -> d
     files = list(file_storages)
     if not files:
         raise ValueError("至少需要一个 PDF")
+    _ensure_job_capacity(sum(_upload_size(storage) for storage in files))
     job_id = uuid.uuid4().hex
     job_dir = JOB_ROOT / job_id
     inputs_dir = job_dir / "inputs"
     inputs_dir.mkdir(parents=True, exist_ok=False)
+    _secure_mkdir(job_dir)
+    _secure_mkdir(inputs_dir)
     manifest = []
     try:
         for index, storage in enumerate(files):
@@ -290,6 +381,7 @@ def create_multi_job(file_storages, operation: str, params: dict[str, Any]) -> d
             manifest.append({"name": original, "path": str(path)})
         manifest_path = job_dir / "manifest.json"
         manifest_path.write_text(json.dumps({"files": manifest}, ensure_ascii=False, indent=2), encoding="utf-8")
+        _secure_file(manifest_path)
         label = manifest[0]["name"] if len(manifest) == 1 else f"{len(manifest)} 个 PDF"
         return _insert_job(job_id, operation, label, manifest_path, params)
     except Exception:
@@ -364,6 +456,7 @@ def launch_job(job_id: str) -> bool:
 
     log_path = Path(job["input_path"]).parent / "worker.log"
     log_handle = log_path.open("ab")
+    _secure_file(log_path)
     kwargs["stdout"] = log_handle
     kwargs["stderr"] = subprocess.STDOUT
     try:
@@ -426,19 +519,45 @@ def launch_pending_jobs() -> None:
     for row in rows:
         launch_job(row["id"])
 
+def _terminate_windows_tree(pid: int) -> None:
+    """Best-effort recursive termination for OCR/Office child processes on Windows."""
+    try:
+        import psutil
+
+        parent = psutil.Process(int(pid))
+        processes = parent.children(recursive=True)
+        processes.append(parent)
+        for item in reversed(processes):
+            try:
+                item.terminate()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+        _gone, alive = psutil.wait_procs(processes, timeout=5)
+        for item in alive:
+            try:
+                item.kill()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+    except Exception:
+        try:
+            os.kill(int(pid), signal.SIGTERM)
+        except Exception:
+            pass
+
+
 def _terminate_process(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
     try:
         if os.name == "nt":
-            process.terminate()
+            _terminate_windows_tree(process.pid)
         else:
             os.killpg(process.pid, signal.SIGTERM)
-        process.wait(timeout=5)
+            process.wait(timeout=5)
     except Exception:
         try:
             if os.name == "nt":
-                process.kill()
+                _terminate_windows_tree(process.pid)
             else:
                 os.killpg(process.pid, signal.SIGKILL)
         except Exception:
@@ -540,7 +659,7 @@ def cancel_job(job_id: str) -> dict[str, Any] | None:
     elif job.get("pid"):
         try:
             if os.name == "nt":
-                os.kill(int(job["pid"]), signal.SIGTERM)
+                _terminate_windows_tree(int(job["pid"]))
             else:
                 os.killpg(int(job["pid"]), signal.SIGTERM)
         except Exception:
@@ -571,18 +690,23 @@ def retry_job(job_id: str) -> dict[str, Any] | None:
 
     new_id = uuid.uuid4().hex
     job_dir = JOB_ROOT / new_id
+    _ensure_job_capacity(source.stat().st_size if source.is_file() else 0)
     job_dir.mkdir(parents=True, exist_ok=False)
+    _secure_mkdir(job_dir)
     old_job_dir = source.parent
     if source.name == "manifest.json":
         shutil.copytree(old_job_dir / "inputs", job_dir / "inputs")
+        _secure_tree(job_dir / "inputs")
         manifest = json.loads(source.read_text(encoding="utf-8"))
         for index, item in enumerate(manifest.get("files", [])):
             item["path"] = str(job_dir / "inputs" / f"{index:04d}.pdf")
         new_input = job_dir / "manifest.json"
         new_input.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        _secure_file(new_input)
     else:
         new_input = job_dir / source.name
         shutil.copy2(source, new_input)
+        _secure_file(new_input)
     with _connect() as conn:
         conn.execute(
             """
@@ -632,17 +756,48 @@ def expire_jobs() -> None:
                 )
 
 
+def prune_job_history() -> int:
+    """Delete old terminal records and keep history bounded."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=JOB_RECORD_RETENTION_DAYS)).isoformat(timespec="seconds")
+    with _connect() as conn:
+        stale_rows = conn.execute(
+            """
+            SELECT id FROM jobs
+            WHERE status IN ('completed','failed','cancelled','expired')
+              AND COALESCE(finished_at, created_at) < ?
+            """,
+            (cutoff,),
+        ).fetchall()
+        overflow_rows = conn.execute(
+            """
+            SELECT id FROM jobs
+            WHERE status IN ('completed','failed','cancelled','expired')
+            ORDER BY created_at DESC
+            LIMIT -1 OFFSET ?
+            """,
+            (JOB_HISTORY_LIMIT,),
+        ).fetchall()
+        job_ids = {row["id"] for row in (*stale_rows, *overflow_rows)}
+        if job_ids:
+            conn.executemany("DELETE FROM jobs WHERE id=?", ((job_id,) for job_id in job_ids))
+    for job_id in job_ids:
+        shutil.rmtree(JOB_ROOT / job_id, ignore_errors=True)
+    return len(job_ids)
+
+
 def result_expiry() -> str:
     return (datetime.now(timezone.utc) + timedelta(hours=JOB_RESULT_TTL_HOURS)).isoformat(timespec="seconds")
 
 
 init_job_db()
+prune_job_history()
 
 
 def _maintenance_loop() -> None:
     while True:
         try:
             expire_jobs()
+            prune_job_history()
             launch_pending_jobs()
         except Exception:
             pass

@@ -83,16 +83,21 @@ export default function TaskCenter({ onClose }) {
     }
   }, []);
 
+  const hasActiveJobs = useMemo(
+    () => jobs.some(job => activeStatuses.includes(job.status)),
+    [jobs],
+  );
+
   useEffect(() => {
     const initial = window.setTimeout(refresh, 0);
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') refresh();
-    }, 1800);
+    }, hasActiveJobs ? 1800 : 10000);
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(timer);
     };
-  }, [refresh]);
+  }, [hasActiveJobs, refresh]);
 
   const counts = useMemo(() => ({
     all: jobs.length,

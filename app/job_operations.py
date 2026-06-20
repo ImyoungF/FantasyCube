@@ -465,13 +465,13 @@ def _find_command(
         path = Path(configured).expanduser()
         if path.is_file():
             return str(path.resolve())
+    for path in extra_paths or []:
+        if path.is_file():
+            return str(path.resolve())
     for candidate in candidates:
         found = shutil.which(candidate)
         if found:
             return found
-    for path in extra_paths or []:
-        if path.is_file():
-            return str(path.resolve())
     return None
 
 

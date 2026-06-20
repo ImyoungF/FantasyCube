@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { ArrowLeft } from 'lucide-react';
 import { ToolIcon } from '../data/icons';
 import { useState } from "react";
@@ -13,7 +14,7 @@ export function VisualPdfInfo({ onBack }) {
     setProcessing(true); setInfo(null);
     try {
       const fd = new FormData(); fd.append("fileInput", file);
-      const r = await fetch("/api/v1/security/get-info-on-pdf", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/security/get-info-on-pdf", { method: "POST", body: fd });
       if (!r.ok) throw new Error("获取信息失败");
       const data = await r.json();
       if (data.error) throw new Error(data.error);

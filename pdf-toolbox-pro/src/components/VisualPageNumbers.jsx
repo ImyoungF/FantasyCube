@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { ArrowLeft } from 'lucide-react';
 import { ToolIcon } from '../data/icons';
 import { useState, useCallback } from "react";
@@ -24,7 +25,7 @@ export function VisualPageNumbers({ onBack }) {
     try {
       const fd = new FormData(); fd.append("fileInput", file);
       fd.append("firstPage", String(start)); fd.append("position", position);
-      const r = await fetch("/api/v1/misc/add-page-numbers", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/misc/add-page-numbers", { method: "POST", body: fd });
       if (!r.ok) throw new Error("添加页码失败");
       const blob = await r.blob();
       downloadBlob(blob, "numbered.pdf", r);

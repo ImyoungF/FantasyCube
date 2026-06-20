@@ -5,12 +5,13 @@ import json
 import os
 import stat
 import sys
-import textwrap
 import time
 import zipfile
 from pathlib import Path
 
 import fitz
+import job_operations
+from job_worker import public_job_error
 import pytest
 
 
@@ -76,9 +77,9 @@ def write_executable(path: Path, content: str) -> None:
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def test_health_is_public_1_0_1(client):
+def test_health_is_public_1_0_2(client):
     payload = client.get("/api/v1/health").get_json()
-    assert payload["version"] == "1.0.1"
+    assert payload["version"] == "1.0.2"
     assert isinstance(payload.get("tools"), int) and payload["tools"] > 0
 
 
@@ -195,35 +196,125 @@ def test_batch_workflow_outputs_zip_and_report(client, text_pdf_bytes):
         cleanup(client, job["id"])
 
 
-def test_office_conversion_uses_isolated_libreoffice_command(client, tmp_path, monkeypatch):
-    tool_dir = tmp_path / "bin"
-    tool_dir.mkdir()
-    mock_script = textwrap.dedent("""
-        import pathlib, sys
-        from reportlab.pdfgen import canvas
-        args = sys.argv[1:]
-        out = pathlib.Path(args[args.index('--outdir') + 1])
-        source = pathlib.Path(args[-1])
-        out.mkdir(parents=True, exist_ok=True)
-        c = canvas.Canvas(str(out / (source.stem + '.pdf')))
-        c.drawString(72, 760, 'LibreOffice fidelity fixture')
-        c.save()
-        """)
-    write_executable(tool_dir / "soffice", mock_script)
-    monkeypatch.setenv("PATH", f"{tool_dir}{os.pathsep}{os.environ.get('PATH', '')}")
-    job = submit_multi(client, "office-convert", [(make_minimal_docx(), "report.docx")], timeout=60)
+def test_office_conversion_uses_isolated_libreoffice_command(monkeypatch, tmp_path):
+    """Verify LibreOffice is invoked with isolated profile, argument list,
+    and that internal paths do not leak on failure.  Only mock the external
+    process boundary — the real office_convert_job function is exercised."""
+    from unittest.mock import Mock
+    from reportlab.pdfgen import canvas as reportlab_canvas
+
+    # -- Arrange -----------------------------------------------------------
+    completed = Mock(returncode=0, stdout="conversion ok\n", stderr="")
+    run_mock = Mock(return_value=completed)
+    monkeypatch.setattr("job_operations.subprocess.run", run_mock)
+
+    fake_office = r"C:\Fake\soffice.exe" if os.name == "nt" else "/fake/soffice"
+    monkeypatch.setattr("job_operations._find_libreoffice", lambda fake=fake_office: fake)
+
+
+
+    # Provide a minimal job directory and input file
+    job_dir = tmp_path / "job-abc"
+    job_dir.mkdir()
+    source = job_dir / "report.docx"
+    source.write_bytes(make_minimal_docx())
+
+    # Pre-create the output PDF that the real function expects to find
+    # after the mocked subprocess "succeeds"
+    output_dir = job_dir / "converted"
+    output_dir.mkdir()
+    fake_pdf = output_dir / "report.pdf"
+    c = reportlab_canvas.Canvas(str(fake_pdf))
+    c.drawString(72, 760, "Mock LibreOffice output")
+    c.save()
+
+    job = {
+        "id": "abc123",
+        "operation": "office-convert",
+        "input_path": str(source),
+        "original_name": "report.docx",
+        "params": {"timeout": 60},
+    }
+
+    update_calls: list[dict] = []
+    def update(**fields):
+        update_calls.append(fields)
+
+    # -- Act ---------------------------------------------------------------
+    output_path, filename, mime, message, report = job_operations.office_convert_job(job, update)
+
+    # -- Assert ------------------------------------------------------------
+    # 1. engine reported correctly
+    assert report["engine"] == "LibreOffice"
+
+    # 2. subprocess.run was called exactly once
+    run_mock.assert_called_once()
+    command = run_mock.call_args.args[0]
+    assert isinstance(command, list), "command must be a list, not a string"
+
+    # 3. shell=False (default)
+    assert run_mock.call_args.kwargs.get("shell", False) is False
+
+    # 4. executable is the faked soffice
+    assert command[0] in {r"C:\Fake\soffice.exe", "/fake/soffice"}
+
+    # 5. required flags
+    assert "--headless" in command
+
+    # 6. isolated LibreOffice profile per conversion
+    profile_args = [a for a in command if a.startswith("-env:UserInstallation=file:")]
+    assert len(profile_args) == 1, "must have exactly one isolated profile argument"
+
+    # 7. --convert-to pdf
+    assert "--convert-to" in command
+    pdf_index = command.index("--convert-to")
+    assert command[pdf_index + 1] == "pdf"
+
+    # 8. --outdir present
+    assert "--outdir" in command
+
+    # 9. source file is the last argument
+    assert command[-1] == str(source)
+
+    # 10. output returned
+    assert output_path.suffix == ".pdf"
+    assert filename.endswith(".pdf")
+    assert mime == "application/pdf"
+
+    # 11. profile directory created
+    profile_dir = job_dir / "lo-profile"
+    assert profile_dir.is_dir(), "isolated profile directory was not created"
+
+    # 12. error sanitisation: internal paths must not reach the client.
+    # office_convert_job may include raw paths in its RuntimeError; the
+    # worker wraps it via public_job_error before sending it to the API.
+    job_dir2 = tmp_path / "job-def"
+    job_dir2.mkdir()
+    source2 = job_dir2 / "bad.docx"
+    source2.write_bytes(make_minimal_docx())
+    output_dir2 = job_dir2 / "converted"
+    output_dir2.mkdir()
+
+    job2 = {
+        "id": "def456",
+        "operation": "office-convert",
+        "input_path": str(source2),
+        "original_name": "bad.docx",
+        "params": {"timeout": 60},
+    }
+
+    error_completed = Mock(returncode=1, stdout="/home/user/private/bad.docx: error\n")
+    monkeypatch.setattr("job_operations.subprocess.run", Mock(return_value=error_completed))
+
     try:
-        finished = wait_for_terminal(client, job["id"])
-        assert finished["status"] == "completed", finished
-        assert finished["result"]["engine"] == "LibreOffice"
-        download = client.get(f"/api/v1/jobs/{job['id']}/download")
-        doc = fitz.open(stream=download.data, filetype="pdf")
-        try:
-            assert doc.page_count == 1
-        finally:
-            doc.close()
-    finally:
-        cleanup(client, job["id"])
+        job_operations.office_convert_job(job2, update)
+    except RuntimeError as exc:
+        code, message = public_job_error(exc)
+        assert code == "ENGINE_FAILED"
+        assert "/home/user" not in message, f"internal path leaked to client: {message}"
+        assert "bad.docx" not in message, f"filename leaked to client: {message}"
+    else:
+        pytest.fail("expected RuntimeError for failed conversion")
 
 
 def test_pdfa_conversion_and_verification_protocol(client, text_pdf_bytes, tmp_path, monkeypatch):
@@ -307,3 +398,9 @@ def test_real_ghostscript_pdfa_when_available(client, text_pdf_bytes):
             doc.close()
     finally:
         cleanup(client, job["id"])
+
+
+
+
+
+

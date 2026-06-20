@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { useState } from 'react';
 import { API } from '../data/tools';
 
@@ -13,7 +14,7 @@ export function useAPI() {
       const files = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles];
       files.forEach(f => fd.append('fileInput', f));
       
-      const r = await fetch(API + '/api/v1/' + (tool.prefix||'general') + '/' + tool.ep, {
+      const r = await apiFetch(API + '/api/v1/' + (tool.prefix||'general') + '/' + tool.ep, {
         method: 'POST',
         body: fd,
       });

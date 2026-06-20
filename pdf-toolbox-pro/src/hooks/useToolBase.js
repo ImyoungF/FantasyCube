@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { usePagePreview } from "./usePagePreview";
@@ -50,7 +51,7 @@ export function useToolBase(opts = {}) {
     if (!file) return;
     setProcessing(true);
     try {
-      const r = await fetch(url, { method: "POST", body: formData });
+      const r = await apiFetch(url, { method: "POST", body: formData });
       if (okCheck ? !okCheck(r) : !r.ok) throw new Error(errorMsg);
       const blob = await r.blob();
       downloadBlob(blob, filename, r);

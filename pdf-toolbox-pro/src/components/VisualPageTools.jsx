@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { usePagePreview } from "../hooks/usePagePreview";
@@ -21,7 +22,7 @@ export function VisualRotate({ onBack }) {
     setProcessing(true);
     try {
       const fd = new FormData(); fd.append("fileInput", file); fd.append("rotations", JSON.stringify(rotations));
-      const r = await fetch("/api/v1/general/rotate-multi", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/general/rotate-multi", { method: "POST", body: fd });
       if (!r.ok) throw new Error("旋转失败");
       const blob = await r.blob();
       downloadBlob(blob, "rotated.pdf", r);
@@ -62,7 +63,7 @@ export function VisualExtract({ onBack }) {
     setProcessing(true);
     try {
       const fd = new FormData(); fd.append("fileInput", file); fd.append("pageNumbers", [...selected].map(i => i+1).join(","));
-      const r = await fetch("/api/v1/general/extract-pages", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/general/extract-pages", { method: "POST", body: fd });
       if (!r.ok) throw new Error("提取失败");
       const blob = await r.blob();
       downloadBlob(blob, "extracted.pdf", r);
@@ -103,7 +104,7 @@ export function VisualDelete({ onBack }) {
     setProcessing(true);
     try {
       const fd = new FormData(); fd.append("fileInput", file); fd.append("pageNumbers", [...removed].map(i => i+1).join(","));
-      const r = await fetch("/api/v1/general/remove-pages", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/general/remove-pages", { method: "POST", body: fd });
       if (!r.ok) throw new Error("删除失败");
       const blob = await r.blob();
       downloadBlob(blob, "pages_removed.pdf", r);

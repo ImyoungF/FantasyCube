@@ -10,7 +10,17 @@ import math
 from flask import Blueprint, jsonify, request, send_file
 from pypdf import PdfReader, PdfWriter
 
-from utils import MAX_PDF_PAGES, get_files, internal_error, page_range_spec, pdf_page_count, pdf_pages_to_images, send_pdf, send_zip
+from utils import (
+    MAX_PDF_PAGES,
+    MAX_RENDER_PAGES,
+    get_files,
+    internal_error,
+    page_range_spec,
+    pdf_page_count,
+    pdf_pages_to_images,
+    send_pdf,
+    send_zip,
+)
 
 general_bp = Blueprint("general", __name__)
 
@@ -134,22 +144,41 @@ def preview_all_pages():
     images = []
     try:
         dpi = max(50, min(int(request.form.get("dpi", 100)), 120))
+        start = max(0, int(request.form.get("start", 0)))
+        limit = max(1, min(int(request.form.get("limit", 12)), 20))
         pdf_bytes = files[0].stream.read()
         total = pdf_page_count(pdf_bytes)
-        images = pdf_pages_to_images(pdf_bytes, dpi=dpi, max_pages=min(50, MAX_PDF_PAGES))
+        preview_cap = min(total, MAX_RENDER_PAGES, MAX_PDF_PAGES)
+        end = min(start + limit, preview_cap)
+        indices = list(range(start, end)) if start < preview_cap else []
+        images = pdf_pages_to_images(
+            pdf_bytes,
+            dpi=dpi,
+            page_indices=indices,
+            max_pages=limit,
+        )
         result = []
-        for index, image in enumerate(images):
+        for offset, image in enumerate(images):
             buffer = io.BytesIO()
             image.save(buffer, format="PNG", optimize=True)
             result.append(
                 {
-                    "page": index + 1,
+                    "page": start + offset + 1,
                     "width": image.width,
                     "height": image.height,
                     "data": base64.b64encode(buffer.getvalue()).decode("ascii"),
                 }
             )
-        return jsonify({"pages": result, "total": total, "truncated": total > len(result)})
+        next_start = end if end < preview_cap else None
+        return jsonify(
+            {
+                "pages": result,
+                "total": total,
+                "start": start,
+                "next_start": next_start,
+                "truncated": preview_cap < total,
+            }
+        )
     except (TypeError, ValueError) as exc:
         return _error(str(exc))
     except Exception:

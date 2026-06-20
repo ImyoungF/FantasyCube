@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 FROM node:22-bookworm-slim AS frontend
 WORKDIR /frontend
 COPY pdf-toolbox-pro/package.json pdf-toolbox-pro/package-lock.json ./
@@ -14,9 +13,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FANTASYCUBE_MODE=server \
     FANTASYCUBE_HOST=0.0.0.0 \
     FANTASYCUBE_REQUIRE_AUTH=1 \
-    FANTASYCUBE_DATA_DIR=/data
+    FANTASYCUBE_DATA_DIR=/data \
+    FANTASYCUBE_JOB_ROOT=/data/jobs \
+    FANTASYCUBE_JOB_STORAGE_LIMIT_MB=4096 \
+    FANTASYCUBE_JOB_MIN_FREE_MB=512
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN sed -i "s|deb.debian.org|mirrors.ustc.edu.cn|g" /etc/apt/sources.list.d/debian.sources 2>/dev/null || sed -i "s|deb.debian.org|mirrors.ustc.edu.cn|g" /etc/apt/sources.list; apt-get update && apt-get install -y --no-install-recommends \
       curl \
       ghostscript \
       qpdf \
@@ -42,7 +44,8 @@ COPY --from=frontend /frontend/dist/ /app/static/
 
 RUN groupadd --system fantasycube \
     && useradd --system --gid fantasycube --home-dir /app --shell /usr/sbin/nologin fantasycube \
-    && mkdir -p /data \
+    && mkdir -p /data/jobs \
+    && chmod 0700 /data /data/jobs \
     && chown -R fantasycube:fantasycube /app /data
 
 USER fantasycube

@@ -105,28 +105,38 @@ def extract_images():
         return _error(error, status)
     try:
         reader = PdfReader(files[0].stream)
-        output: dict[str, bytes] = {}
-        total_size = 0
-        image_count = 0
-        for page_number, page in enumerate(reader.pages, start=1):
-            for image_number, image in enumerate(page.images, start=1):
-                image_count += 1
-                if image_count > MAX_EXTRACTED_IMAGES:
-                    raise ValueError("PDF contains too many embedded images")
-                data = image.data
-                total_size += len(data)
-                if total_size > MAX_ARCHIVE_OUTPUT:
-                    raise ValueError("extracted images exceed the safe output limit")
-                original_name = safe_archive_name(getattr(image, "name", ""), f"image_{image_number}.bin")
-                suffix = Path(original_name).suffix.lower()
-                if not suffix or len(suffix) > 10:
-                    suffix = ".bin"
-                output[f"page{page_number}_image{image_number}{suffix}"] = data
-        if not output:
-            return _error("no images found", 404)
-        return send_zip(output, "extracted_images.zip")
+
+        def extracted_entries():
+            total_size = 0
+            image_count = 0
+            for page_number, page in enumerate(reader.pages, start=1):
+                for image_number, image in enumerate(page.images, start=1):
+                    image_count += 1
+                    if image_count > MAX_EXTRACTED_IMAGES:
+                        raise ValueError("PDF contains too many embedded images")
+                    data = image.data
+                    total_size += len(data)
+                    if total_size > MAX_ARCHIVE_OUTPUT:
+                        raise ValueError("extracted images exceed the safe output limit")
+                    original_name = safe_archive_name(
+                        getattr(image, "name", ""),
+                        f"image_{image_number}.bin",
+                    )
+                    suffix = Path(original_name).suffix.lower()
+                    if not suffix or len(suffix) > 10:
+                        suffix = ".bin"
+                    yield f"page{page_number}_image{image_number}{suffix}", data
+
+        return send_zip(
+            extracted_entries(),
+            "extracted_images.zip",
+            empty_error="no images found",
+        )
     except ValueError as exc:
-        return _error(str(exc), 413 if "limit" in str(exc) or "too many" in str(exc) else 400)
+        message = str(exc)
+        if message == "no images found":
+            return _error(message, 404)
+        return _error(message, 413 if "limit" in message or "too many" in message else 400)
     except Exception:
         return internal_error("unable to extract images")
 

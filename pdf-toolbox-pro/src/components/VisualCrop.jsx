@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { ArrowLeft } from 'lucide-react';
 import { ToolIcon } from '../data/icons';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -27,7 +28,7 @@ export default function VisualCrop({ onBack }) {
     try {
       const fd = new FormData();
       fd.append('fileInput', f);
-      const r = await fetch('/api/v1/general/preview-page', { method: 'POST', body: fd });
+      const r = await apiFetch('/api/v1/general/preview-page', { method: 'POST', body: fd });
       if (!r.ok) throw new Error('预览失败');
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
@@ -45,6 +46,10 @@ export default function VisualCrop({ onBack }) {
   }, []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'] }, maxFiles: 1 });
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
 
   // Draw canvas
   useEffect(() => {
@@ -183,7 +188,7 @@ export default function VisualCrop({ onBack }) {
       fd.append('y', Math.round(crop.y * scaleY));
       fd.append('width', Math.round(crop.w * scaleX));
       fd.append('height', Math.round(crop.h * scaleY));
-      const r = await fetch('/api/v1/general/crop', { method: 'POST', body: fd });
+      const r = await apiFetch('/api/v1/general/crop', { method: 'POST', body: fd });
       if (!r.ok) throw new Error('裁剪失败');
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
@@ -191,7 +196,7 @@ export default function VisualCrop({ onBack }) {
       a.href = url;
       a.download = 'cropped.pdf';
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       setError(e.message);
     } finally {

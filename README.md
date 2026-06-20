@@ -1,11 +1,11 @@
 # FantasyCube · 本地 PDF 工作台
 
-[![Version](https://img.shields.io/badge/version-1.0.1-blue)](https://github.com/ImyoungF/FantasyCube/releases)
+[![Version](https://img.shields.io/badge/version-1.0.2-blue)](https://github.com/ImyoungF/FantasyCube/releases)
 [![Python](https://img.shields.io/badge/python-3.10+-blue?logo=python)](https://python.org)
 [![React](https://img.shields.io/badge/react-19-61dafb?logo=react)](https://react.dev)
 [![Flask](https://img.shields.io/badge/flask-3.x-black?logo=flask)](https://flask.palletsprojects.com/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-29%20collected-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/tests-46%20passed-brightgreen)](tests/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
 > 一个完全在本机运行的 PDF 工具箱。React 19 前端 + Flask 后端，支持 27 种 PDF 操作、智能压缩、OCR、自动化流水线和任务队列。
@@ -75,6 +75,8 @@ python server.py
 ```
 http://127.0.0.1:8082
 ```
+
+使用 Docker 或把服务监听到非回环地址时，必须设置至少 24 字符的 `FANTASYCUBE_API_TOKEN`。网页会显示令牌输入界面，令牌仅保存在当前标签页的 `sessionStorage`。
 
 ### 4. 可选：安装高级引擎
 
@@ -191,12 +193,18 @@ POST /api/v1/convert/img/pdf        POST /api/v1/misc/add-page-numbers
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
 | `FANTASYCUBE_HOST` | `127.0.0.1` | 监听地址 |
-| `FANTASYCUBE_DATA_DIR` | 用户数据目录 | SQLite 位置 |
+| `FANTASYCUBE_DATA_DIR` | 用户数据目录 | SQLite 与持久任务数据的根目录 |
+| `FANTASYCUBE_JOB_ROOT` | `<data-dir>/jobs` | 任务输入、输出和日志目录（0700） |
 | `FANTASYCUBE_MAX_CONCURRENT_JOBS` | `2` | 并行任务数 |
 | `FANTASYCUBE_JOB_TIMEOUT` | `1800` | 任务超时（秒） |
 | `FANTASYCUBE_JOB_MEMORY_MB` | `2048` | Worker 内存上限 |
 | `FANTASYCUBE_JOB_TTL_HOURS` | `24` | 结果保留时长 |
-| `FANTASYCUBE_JOB_HISTORY_LIMIT` | `200` | 历史记录上限 |
+| `FANTASYCUBE_JOB_HISTORY_LIMIT` | `200` | 保留的终态任务记录上限 |
+| `FANTASYCUBE_JOB_RECORD_RETENTION_DAYS` | `7` | 终态任务记录最长保留天数 |
+| `FANTASYCUBE_MAX_PENDING_JOBS` | `100` | 排队及运行任务总上限 |
+| `FANTASYCUBE_JOB_STORAGE_LIMIT_MB` | `4096` | 任务目录总容量上限 |
+| `FANTASYCUBE_JOB_MIN_FREE_MB` | `512` | 接受新任务所需最小磁盘余量 |
+| `FANTASYCUBE_API_TOKEN` | 空 | 非回环监听时必须设置，至少 24 字符 |
 
 ---
 
@@ -209,12 +217,14 @@ npm run dev        # 开发模式 → localhost:5173
 npm run build      # 生产构建 → dist/
 ```
 
-构建后同步到 Flask 静态目录：
+构建后使用原子同步脚本复制到 Flask 静态目录：
 
 ```bash
-rm -rf ../app/static/assets
-cp -R dist/* ../app/static/
+cd ..
+python scripts/build_frontend.py
 ```
+
+首次安装前端依赖时使用 `python scripts/build_frontend.py --install`。
 
 ---
 
@@ -222,8 +232,10 @@ cp -R dist/* ../app/static/
 
 ```bash
 pip install -r app/requirements-dev.txt
-pytest -v
+python scripts/verify_release.py --install-frontend
 ```
+
+该命令会执行 Python 编译、前端 lint/build、46 项 pytest、Ruff、静态文件同步、两次确定性打包和 ZIP 完整性校验。可在安装 Docker 后追加 `--docker`。
 
 ```
 tests/

@@ -175,7 +175,7 @@ export default function Sidebar({
         {!collapsed && (
           <div className="sidebar-version">
             <Sparkles size={13} />
-            <span>v1.0.1 · Complete Edition</span>
+            <span>v1.0.2 · Complete Edition</span>
           </div>
         )}
       </div>

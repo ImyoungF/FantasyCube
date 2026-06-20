@@ -276,12 +276,31 @@ def ocr_pdf(db_path: str, job: dict[str, Any]) -> tuple[Path, str, str]:
     return output_path, name, f"OCR 完成，共 {pages} 页（{engine}）"
 
 
+def public_job_error(exc: Exception) -> tuple[str, str]:
+    """Return a stable error code and a path-free message for the UI."""
+    if isinstance(exc, FileNotFoundError):
+        return "INPUT_MISSING", "任务所需文件不存在或已被清理。"
+    if isinstance(exc, PermissionError):
+        return "PERMISSION_DENIED", "任务无法访问所需文件。"
+    if isinstance(exc, ValueError):
+        return "INVALID_INPUT", "输入文件或任务参数无效。"
+    if isinstance(exc, TimeoutError):
+        return "ENGINE_TIMEOUT", "处理引擎响应超时，请重试。"
+    if isinstance(exc, RuntimeError):
+        return "ENGINE_FAILED", "处理引擎无法完成任务，请确认所需组件已安装。"
+    return "INTERNAL_ERROR", "处理失败，请重试；详细信息已写入本机任务日志。"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--job-id", required=True)
     parser.add_argument("--db", required=True)
     args = parser.parse_args()
 
+    try:
+        os.umask(0o077)
+    except (AttributeError, OSError):
+        pass
     apply_resource_limits()
     disable_python_network()
     if not claim_job(args.db, args.job_id):
@@ -314,6 +333,10 @@ def main() -> int:
 
         ttl_hours = max(1, int(os.environ.get("FANTASYCUBE_JOB_TTL_HOURS", "24")))
         expires_at = (datetime.now(timezone.utc) + timedelta(hours=ttl_hours)).isoformat(timespec="seconds")
+        try:
+            Path(output_path).chmod(0o600)
+        except OSError:
+            pass
         update(
             args.db,
             args.job_id,
@@ -330,7 +353,8 @@ def main() -> int:
         )
         return 0
     except Exception as exc:
-        error_message = str(exc).strip() or exc.__class__.__name__
+        traceback.print_exc()
+        error_code, error_message = public_job_error(exc)
         update(
             args.db,
             args.job_id,
@@ -340,10 +364,9 @@ def main() -> int:
             finished_at=utc_now(),
             expires_at=(datetime.now(timezone.utc) + timedelta(hours=max(1, int(os.environ.get("FANTASYCUBE_JOB_TTL_HOURS", "24"))))).isoformat(timespec="seconds"),
             pid=None,
-            error_code=exc.__class__.__name__.upper(),
-            error_message=error_message[:2000],
+            error_code=error_code,
+            error_message=error_message,
         )
-        traceback.print_exc()
         return 1
 
 

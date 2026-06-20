@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { ArrowLeft } from 'lucide-react';
 import { ToolIcon } from '../data/icons';
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -66,7 +67,7 @@ export function VisualRedact({ onBack }) {
     try {
       const allRedactions = Object.entries(redactions).flatMap(([pg, rects]) => rects.map(r => ({ page: Number(pg), x: r.x, y: r.y, w: r.w, h: r.h, normalized: true })));
       const fd = new FormData(); fd.append("fileInput", file); fd.append("redactions", JSON.stringify(allRedactions));
-      const r = await fetch("/api/v1/security/redact-area", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/security/redact-area", { method: "POST", body: fd });
       if (!r.ok) { const data = await r.json().catch(() => ({})); throw new Error(data.error || "涂抹失败"); }
       const blob = await r.blob();
       downloadBlob(blob, "redacted.pdf", r);

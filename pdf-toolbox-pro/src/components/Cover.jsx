@@ -62,7 +62,7 @@ export default function Cover({ onEnter, leaving }) {
         <div className="cover-key-hint"><ShieldCheck size={13} /> 本地处理 · <kbd>Enter</kbd> 开始</div>
       </main>
 
-      <footer className="cover-footer">FantasyCube 1.0.1</footer>
+      <footer className="cover-footer">FantasyCube 1.0.2</footer>
     </div>
   );
 }

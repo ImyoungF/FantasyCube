@@ -37,7 +37,7 @@ def cleanup_job(client, job_id):
 def test_health_reports_background_jobs(client):
     response = client.get("/api/v1/health")
     assert response.status_code == 200
-    assert response.get_json()["version"] == "1.0.1"
+    assert response.get_json()["version"] == "1.0.2"
     assert response.get_json()["background_jobs"] is True
 
 

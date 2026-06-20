@@ -43,7 +43,7 @@ _init_message_db()
 @system_bp.route("/health", methods=["GET"])
 @system_bp.route("/api/v1/health", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "version": "1.0.1", "tools": 27, "background_jobs": True})
+    return jsonify({"status": "ok", "version": "1.0.2", "tools": 27, "background_jobs": True})
 
 
 @system_bp.route("/api/messages", methods=["GET"])
@@ -218,7 +218,7 @@ code.params{background:#fef3c7;color:#92400e;font-size:11px}
 <div class="container">
 <p class="endpoint-count">共 """ + str(len(endpoints)) + """ 个接口 - Base URL: <code>http://localhost:8082</code></p>
 <table><thead><tr><th>Method</th><th>Endpoint</th><th>Description</th><th>Parameters</th></tr></thead><tbody>""" + rows_html + """</tbody></table>
-<div class="footer">FantasyCube v1.0.1 - Local-first processing; network exposure requires explicit authentication</div>
+<div class="footer">FantasyCube v1.0.2 - Local-first processing; network exposure requires explicit authentication</div>
 </div>
 </body>
 </html>"""

@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { useState, useEffect, useRef } from 'react';
 
 export default function MessagePanel({ visible, onClose }) {
@@ -12,7 +13,7 @@ export default function MessagePanel({ visible, onClose }) {
 
   const fetchMessages = async () => {
     try {
-      const r = await fetch('/api/messages');
+      const r = await apiFetch('/api/messages');
       if (r.ok) {
         const data = await r.json();
         setMessages(data);
@@ -24,7 +25,7 @@ export default function MessagePanel({ visible, onClose }) {
     if (!confirm("确定要删除这条留言吗？")) return;
     setDeleting(msgId);
     try {
-      const r = await fetch("/api/messages/" + msgId, { method: "DELETE" });
+      const r = await apiFetch("/api/messages/" + msgId, { method: "DELETE" });
       if (r.ok) {
         setMessages((prev) => prev.filter((m) => m.id !== msgId));
       }
@@ -52,7 +53,7 @@ export default function MessagePanel({ visible, onClose }) {
     if (!trimmed || sending) return;
     setSending(true); setError(null);
     try {
-      const r = await fetch('/api/messages', {
+      const r = await apiFetch('/api/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nickname: nickname.trim() || '匿名', content: trimmed }),

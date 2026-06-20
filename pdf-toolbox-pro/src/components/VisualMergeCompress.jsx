@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { ToolIcon } from '../data/icons';
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useDropzone } from "react-dropzone";
@@ -37,7 +38,7 @@ export function VisualMerge({ onBack }) {
     try {
       const fd = new FormData();
       files.forEach(f => fd.append("fileInput", f.file));
-      const r = await fetch("/api/v1/general/merge-pdfs", { method: "POST", body: fd });
+      const r = await apiFetch("/api/v1/general/merge-pdfs", { method: "POST", body: fd });
       if (!r.ok) throw new Error("合并失败");
       const blob = await r.blob();
       downloadBlob(blob, "merged.pdf", r);

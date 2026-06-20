@@ -1281,3 +1281,116 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .workspace-run {
   background: linear-gradient(135deg, var(--blue-strong), var(--blue-focus) 72%, #64a4fb);
 }
+
+.auth-gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(40, 120, 220, 0.12), transparent 42%),
+    var(--canvas, #f5f7fb);
+  color: var(--ink, #172033);
+}
+
+.auth-gate--loading {
+  align-content: center;
+  gap: 12px;
+  font-family: var(--font-text, system-ui, sans-serif);
+  color: var(--ink-60, #596273);
+}
+
+.auth-gate__card {
+  width: min(100%, 460px);
+  display: grid;
+  gap: 16px;
+  padding: 32px;
+  border: 1px solid var(--glass-border, rgba(16, 42, 78, 0.12));
+  border-radius: 20px;
+  background: var(--glass-bg, rgba(255, 255, 255, 0.92));
+  box-shadow: 0 24px 70px rgba(20, 48, 84, 0.16);
+  font-family: var(--font-text, system-ui, sans-serif);
+}
+
+.auth-gate__icon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--blue-light, #eaf3ff);
+  color: var(--blue, #0667c9);
+}
+
+.auth-gate__card h1,
+.auth-gate__card p {
+  margin: 0;
+}
+
+.auth-gate__card h1 {
+  font-size: 22px;
+}
+
+.auth-gate__card p {
+  color: var(--ink-60, #596273);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.auth-gate__card label {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.auth-gate__card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline, #d8dee8);
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.auth-gate__card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--blue, #0667c9);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-gate__card button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-gate__error {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #fff1f1;
+  color: #a51f1f;
+  font-size: 12px;
+}
+
+.workspace-loading {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--ink-60);
+  font-family: var(--font-text);
+  font-size: 13px;
+}

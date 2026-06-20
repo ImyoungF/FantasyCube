@@ -12,7 +12,14 @@ from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas as rl_canvas
 
-from utils import get_files, internal_error, pdf_pages_to_images, send_pdf, send_zip
+from utils import (
+    get_files,
+    internal_error,
+    iter_pdf_page_images,
+    pdf_page_count,
+    send_pdf,
+    send_zip,
+)
 
 convert_bp = Blueprint("convert", __name__)
 MAX_EXTRACTED_TEXT = 50 * 1024 * 1024
@@ -50,38 +57,48 @@ def pdf_to_img():
     color_type = request.form.get("colorType", "color").lower()
     if color_type not in {"color", "grayscale", "blackwhite"}:
         return _error("unsupported color mode")
-    images = []
-    converted = []
     try:
-        images = pdf_pages_to_images(files[0].stream.read(), dpi=_bounded_dpi())
-        if not images:
+        pdf_bytes = files[0].stream.read()
+        total = pdf_page_count(pdf_bytes)
+        if total < 1:
             return _error("PDF has no pages")
-        output: dict[str, bytes] = {}
+        dpi = _bounded_dpi()
         save_format = "JPEG" if image_format == "jpg" else image_format.upper()
-        for index, image in enumerate(images, start=1):
-            current = image
-            if color_type == "grayscale":
-                current = image.convert("L")
-                converted.append(current)
-            elif color_type == "blackwhite":
-                current = image.convert("1")
-                converted.append(current)
-            buffer = io.BytesIO()
-            options = {"quality": 92, "optimize": True} if save_format == "JPEG" else {}
-            current.save(buffer, format=save_format, **options)
-            output[f"page_{index}.{image_format}"] = buffer.getvalue()
-        if len(output) == 1:
-            data = io.BytesIO(next(iter(output.values())))
-            mime = {"jpg": "image/jpeg", "tiff": "image/tiff"}.get(image_format, f"image/{image_format}")
-            return send_file(data, mimetype=mime, as_attachment=True, download_name=f"page1.{image_format}")
-        return send_zip(output, "images.zip")
+        mime = {"jpg": "image/jpeg", "tiff": "image/tiff"}.get(image_format, f"image/{image_format}")
+
+        def encoded_pages():
+            for index, image in iter_pdf_page_images(pdf_bytes, dpi=dpi):
+                converted = None
+                try:
+                    current = image
+                    if color_type == "grayscale":
+                        converted = image.convert("L")
+                        current = converted
+                    elif color_type == "blackwhite":
+                        converted = image.convert("1")
+                        current = converted
+                    buffer = io.BytesIO()
+                    options = {"quality": 92, "optimize": True} if save_format == "JPEG" else {}
+                    current.save(buffer, format=save_format, **options)
+                    yield f"page_{index + 1}.{image_format}", buffer.getvalue()
+                finally:
+                    if converted is not None:
+                        converted.close()
+                    image.close()
+
+        if total == 1:
+            _name, data = next(encoded_pages())
+            return send_file(
+                io.BytesIO(data),
+                mimetype=mime,
+                as_attachment=True,
+                download_name=f"page1.{image_format}",
+            )
+        return send_zip(encoded_pages(), "images.zip")
     except ValueError as exc:
         return _error(str(exc))
     except Exception:
         return internal_error("unable to convert PDF to images")
-    finally:
-        for image in converted + images:
-            image.close()
 
 
 @convert_bp.route("/api/v1/convert/img/pdf", methods=["POST"])

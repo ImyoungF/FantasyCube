@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.2] — 2026-06-21
+
+### Optimization and release hardening
+- Made source packages deterministic, self-verifying, path-safe, and complete, including frontend `src/data` modules.
+- Moved job files into a private persistent data directory and added queue, disk, free-space, history, and retention limits.
+- Added browser Bearer-token authentication for direct Docker deployments and authenticated Blob downloads.
+- Sanitized worker failures, prevented multipart parsing in the rate limiter, and improved Windows child-process cleanup.
+- Added bounded preview pagination, adaptive task polling, lazy-loaded tool modules, Blob URL cleanup, and streaming ZIP generation.
+- Added atomic frontend synchronization and a single release-verification command with 46 regression tests.
+
 ## [1.0.1] — 2026-06-21
 
 ### Security and reliability

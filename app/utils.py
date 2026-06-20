@@ -149,14 +149,22 @@ def safe_archive_name(value: object, fallback: str = "file.bin") -> str:
     return name[:180]
 
 
-def send_zip(files_dict: dict[object, object], filename: str = "output.zip"):
-    """Build a bounded ZIP using a spooled file so large outputs spill to disk."""
+def send_zip(files, filename: str = "output.zip", *, empty_error: str = "archive has no entries"):
+    """Build a bounded ZIP from a mapping or iterable of ``(name, data)`` pairs.
+
+    The archive itself spills to disk after 16 MiB, and iterable inputs let
+    callers generate one entry at a time instead of retaining every output in
+    memory.
+    """
     spool = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024, mode="w+b")
     total = 0
     used: set[str] = set()
     try:
+        items = files.items() if hasattr(files, "items") else iter(files)
+        entry_count = 0
         with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
-            for index, (raw_name, raw_data) in enumerate(files_dict.items(), start=1):
+            for index, (raw_name, raw_data) in enumerate(items, start=1):
+                entry_count += 1
                 name = safe_archive_name(raw_name, f"file-{index}.bin")
                 stem, suffix = os.path.splitext(name)
                 candidate = name
@@ -179,6 +187,8 @@ def send_zip(files_dict: dict[object, object], filename: str = "output.zip"):
                         if total > MAX_ARCHIVE_OUTPUT:
                             raise ValueError("generated archive is too large")
                         destination.write(chunk)
+        if entry_count == 0:
+            raise ValueError(empty_error)
         spool.seek(0)
         response = send_file(
             spool,
@@ -420,16 +430,16 @@ def pdf_page_count(pdf_bytes: bytes) -> int:
         pdf.close()
 
 
-def pdf_pages_to_images(
+def iter_pdf_page_images(
     pdf_bytes: bytes,
     dpi: int = 150,
     max_pages: int | None = None,
     page_indices=None,
     max_total_pixels: int | None = None,
 ):
+    """Yield ``(zero_based_index, PIL image)`` while bounding render work."""
     dpi = max(36, min(int(dpi), MAX_RENDER_DPI))
     pdf = pdfium.PdfDocument(pdf_bytes)
-    images = []
     try:
         total = len(pdf)
         if page_indices is None:
@@ -457,14 +467,33 @@ def pdf_pages_to_images(
                     raise ValueError("PDF is too large to render safely at this DPI")
                 bitmap = page.render(scale=scale)
                 try:
-                    images.append(bitmap.to_pil().copy())
+                    image = bitmap.to_pil().copy()
                 finally:
                     bitmap.close()
             finally:
                 page.close()
-        return images
+            yield index, image
     finally:
         pdf.close()
+
+
+def pdf_pages_to_images(
+    pdf_bytes: bytes,
+    dpi: int = 150,
+    max_pages: int | None = None,
+    page_indices=None,
+    max_total_pixels: int | None = None,
+):
+    return [
+        image
+        for _index, image in iter_pdf_page_images(
+            pdf_bytes,
+            dpi=dpi,
+            max_pages=max_pages,
+            page_indices=page_indices,
+            max_total_pixels=max_total_pixels,
+        )
+    ]
 
 
 _rate_limit_store: defaultdict[tuple[str, str], list[float]] = defaultdict(list)
@@ -479,9 +508,16 @@ def rate_limit_middleware():
         client = request.remote_addr or "unknown"
         now = time.monotonic()
         path = request.path.lower()
+        content_type = (request.content_type or "").lower()
         upload = request.method in {"POST", "PUT", "PATCH"} and (
-            bool(request.files)
-            or any(token in path for token in ("merge", "split", "convert", "compress", "watermark", "jobs", "ocr", "repair"))
+            content_type.startswith("multipart/form-data")
+            or any(
+                token in path
+                for token in (
+                    "merge", "split", "convert", "compress", "watermark",
+                    "jobs", "ocr", "repair", "preview", "crop", "redact",
+                )
+            )
         )
         maximum = RATE_LIMIT_UPLOAD_MAX if upload else RATE_LIMIT_MAX
         bucket = (client, "upload" if upload else "general")

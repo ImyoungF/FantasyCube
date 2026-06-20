@@ -38,7 +38,7 @@ apt-get install -y --no-install-recommends \
   libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk
 
 install -d -m 0755 "${APP_DIR}" "${APP_DIR}/app"
-install -d -o www-data -g www-data -m 0700 "${DATA_DIR}"
+install -d -o www-data -g www-data -m 0700 "${DATA_DIR}" "${DATA_DIR}/jobs"
 rsync -a --delete \
   --exclude='.venv' --exclude='__pycache__' --exclude='*.pyc' --exclude='*.db' \
   "${SOURCE_DIR}/app/" "${APP_DIR}/app/"
@@ -65,6 +65,10 @@ FANTASYCUBE_ADMIN_TOKEN=${API_TOKEN}
 FANTASYCUBE_TRUST_PROXY=1
 FANTASYCUBE_ORIGINS=https://${DOMAIN},http://${DOMAIN}
 FANTASYCUBE_DATA_DIR=${DATA_DIR}
+FANTASYCUBE_JOB_ROOT=${DATA_DIR}/jobs
+FANTASYCUBE_JOB_STORAGE_LIMIT_MB=${JOB_STORAGE_LIMIT_MB:-4096}
+FANTASYCUBE_JOB_MIN_FREE_MB=${JOB_MIN_FREE_MB:-512}
+FANTASYCUBE_MAX_PENDING_JOBS=${MAX_PENDING_JOBS:-100}
 EOF
 chmod 0600 /etc/fantasycube.env
 

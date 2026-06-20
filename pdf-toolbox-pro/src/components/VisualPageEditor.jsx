@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/apiFetch';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { ArrowLeft, Crop, FilePlus2, GripVertical, Redo2, RotateCw, Save, Trash2, Undo2, UploadCloud } from 'lucide-react';
@@ -6,14 +7,22 @@ import JobStatusPanel from './JobStatusPanel';
 import { ToolIcon } from '../data/icons';
 
 async function previewFile(file, sourceIndex) {
-  const body = new FormData();
-  body.append('fileInput', file);
-  body.append('dpi', '82');
-  const response = await fetch('/api/v1/general/preview-all-pages', { method: 'POST', body });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error) throw new Error(data.error || `无法预览 ${file.name}`);
-  return (data.pages || []).map((page, index) => ({
-    id: crypto.randomUUID(), source: sourceIndex, page: index, pageNumber: page.page,
+  const collected = [];
+  let start = 0;
+  while (start !== null && collected.length < 200) {
+    const body = new FormData();
+    body.append('fileInput', file);
+    body.append('dpi', '82');
+    body.append('start', String(start));
+    body.append('limit', '12');
+    const response = await apiFetch('/api/v1/general/preview-all-pages', { method: 'POST', body });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.error) throw new Error(data.error || `无法预览 ${file.name}`);
+    collected.push(...(data.pages || []));
+    start = data.next_start ?? null;
+  }
+  return collected.map(page => ({
+    id: crypto.randomUUID(), source: sourceIndex, page: page.page - 1, pageNumber: page.page,
     fileName: file.name, thumbnail: page.data, rotation: 0, crop: null, blank: null,
   }));
 }
