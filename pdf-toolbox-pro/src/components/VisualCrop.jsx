@@ -251,7 +251,7 @@ export default function VisualCrop({ onBack }) {
               getInputProps={getInputProps}
               isDragActive={isDragActive}
               title="拖入 PDF 开始裁剪"
-              subtitle="载入后可直接框选页面区域，文件仅在本机处理"
+              subtitle="载入后可直接框选页面区域，文件将发送至当前 FantasyCube 服务处理"
               buttonLabel="选择 PDF"
             />
           ) : loading && !preview ? (

@@ -40,7 +40,7 @@ export function VisualPdfInfo({ onBack }) {
               getInputProps={getInputProps}
               isDragActive={isDragActive}
               title="拖入 PDF 查看文件信息"
-              subtitle="载入后可先预览页面，文件仅在本机处理"
+              subtitle="载入后可先预览页面，文件将发送至当前 FantasyCube 服务处理"
               buttonLabel="选择 PDF"
             />
           ) : loading ? <div style={{ textAlign:"center",padding:40,color:"var(--ink-40)" }}>加载中…</div> : (

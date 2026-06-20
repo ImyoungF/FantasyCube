@@ -15,7 +15,7 @@ from flask import Blueprint, jsonify, request, send_file
 from job_operations import capabilities as extended_capabilities
 from job_operations import inspect_privacy_pdf
 from job_store import cancel_job, create_job, create_multi_job, delete_job, get_job, list_jobs, retry_job
-from utils import get_files, internal_error
+from utils import current_owner_id, get_files, internal_error
 
 jobs_bp = Blueprint("jobs", __name__)
 MAX_JSON_FORM_BYTES = 1 * 1024 * 1024
@@ -51,7 +51,7 @@ def _create(operation: str, params: dict):
     if error:
         return _error(error, status)
     try:
-        return jsonify(create_job(files[0], operation, params)), 202
+        return jsonify(create_job(files[0], operation, params, owner_id=current_owner_id())), 202
     except ValueError as exc:
         return _error(str(exc))
     except Exception:
@@ -141,7 +141,7 @@ def create_workflow_job():
         return _error(error, status)
     try:
         steps = _validate_workflow_steps(_json_form("steps", []))
-        return jsonify(create_multi_job(files, "workflow", {"steps": steps})), 202
+        return jsonify(create_multi_job(files, "workflow", {"steps": steps}, owner_id=current_owner_id())), 202
     except ValueError as exc:
         return _error(str(exc))
     except Exception:
@@ -194,7 +194,7 @@ def create_page_edit_job():
         return _error(error, status)
     try:
         plan = _validate_page_plan(_json_form("plan", []))
-        return jsonify(create_multi_job(files, "page_edit", {"plan": plan})), 202
+        return jsonify(create_multi_job(files, "page_edit", {"plan": plan}, owner_id=current_owner_id())), 202
     except ValueError as exc:
         return _error(str(exc))
     except Exception:
@@ -247,7 +247,7 @@ def get_jobs():
         limit = max(1, min(int(request.args.get("limit", 50)), 200))
     except ValueError:
         return _error("invalid limit")
-    return jsonify({"jobs": list_jobs(limit)})
+    return jsonify({"jobs": list_jobs(limit, owner_id=current_owner_id())})
 
 
 @jobs_bp.route("/api/v1/jobs/capabilities", methods=["GET"])
@@ -262,6 +262,9 @@ def job_capabilities():
         "repair_available": importlib.util.find_spec("fitz") is not None,
         "job_timeout_seconds": max(30, int(os.environ.get("FANTASYCUBE_JOB_TIMEOUT", "1800"))),
         "result_ttl_hours": max(1, int(os.environ.get("FANTASYCUBE_JOB_TTL_HOURS", "24"))),
+        "record_retention_days": max(1, int(os.environ.get("FANTASYCUBE_JOB_RECORD_RETENTION_DAYS", "7"))),
+        "server_processing": os.environ.get("FANTASYCUBE_PUBLIC_MODE", "0").strip().lower() in {"1", "true", "yes", "on"},
+        "anonymous_session_isolation": True,
     }
     extended = extended_capabilities()
     for key in ("libreoffice", "ghostscript", "verapdf"):
@@ -279,7 +282,7 @@ def job_capabilities():
 def get_job_route(job_id: str):
     if not _valid_job_id(job_id):
         return _error("job not found", 404)
-    job = get_job(job_id)
+    job = get_job(job_id, owner_id=current_owner_id())
     return jsonify(job) if job else _error("job not found", 404)
 
 
@@ -287,7 +290,7 @@ def get_job_route(job_id: str):
 def cancel_job_route(job_id: str):
     if not _valid_job_id(job_id):
         return _error("job not found", 404)
-    job = cancel_job(job_id)
+    job = cancel_job(job_id, owner_id=current_owner_id())
     return jsonify(job) if job else _error("job not found", 404)
 
 
@@ -296,7 +299,7 @@ def retry_job_route(job_id: str):
     if not _valid_job_id(job_id):
         return _error("job not found", 404)
     try:
-        job = retry_job(job_id)
+        job = retry_job(job_id, owner_id=current_owner_id())
     except (ValueError, FileNotFoundError) as exc:
         return _error(str(exc), 409)
     return (jsonify(job), 202) if job else _error("job not found", 404)
@@ -306,7 +309,7 @@ def retry_job_route(job_id: str):
 def download_job(job_id: str):
     if not _valid_job_id(job_id):
         return _error("job not found", 404)
-    job = get_job(job_id, include_paths=True)
+    job = get_job(job_id, include_paths=True, owner_id=current_owner_id())
     if not job:
         return _error("job not found", 404)
     if job["status"] != "completed" or not job.get("output_path"):
@@ -328,6 +331,6 @@ def download_job(job_id: str):
 
 @jobs_bp.route("/api/v1/jobs/<job_id>", methods=["DELETE"])
 def delete_job_route(job_id: str):
-    if not _valid_job_id(job_id) or not delete_job(job_id):
+    if not _valid_job_id(job_id) or not delete_job(job_id, owner_id=current_owner_id()):
         return _error("job not found", 404)
     return jsonify({"ok": True})

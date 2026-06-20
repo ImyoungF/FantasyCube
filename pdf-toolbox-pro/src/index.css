@@ -1394,3 +1394,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-family: var(--font-text);
   font-size: 13px;
 }
+
+.home-footer__links { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.home-footer__links a:hover { transform: none; }
+@media (max-width: 720px) {
+  .home-footer { align-items: flex-start; flex-direction: column; }
+}

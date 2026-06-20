@@ -50,6 +50,8 @@ MAX_PENDING_JOBS = max(1, int(os.environ.get("FANTASYCUBE_MAX_PENDING_JOBS", "10
 JOB_STORAGE_LIMIT_MB = max(256, int(os.environ.get("FANTASYCUBE_JOB_STORAGE_LIMIT_MB", "4096")))
 JOB_MIN_FREE_MB = max(64, int(os.environ.get("FANTASYCUBE_JOB_MIN_FREE_MB", "512")))
 JOB_RECORD_RETENTION_DAYS = max(1, int(os.environ.get("FANTASYCUBE_JOB_RECORD_RETENTION_DAYS", "7")))
+MAX_PENDING_JOBS_PER_OWNER = max(1, int(os.environ.get("FANTASYCUBE_MAX_PENDING_JOBS_PER_OWNER", "10")))
+JOB_STORAGE_LIMIT_MB_PER_OWNER = max(64, int(os.environ.get("FANTASYCUBE_JOB_STORAGE_LIMIT_MB_PER_OWNER", "1024")))
 
 _STATUS_TERMINAL = {"completed", "failed", "cancelled", "expired"}
 _STATUS_ACTIVE = {"launching", "running", "cancelling"}
@@ -99,6 +101,7 @@ def init_job_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY,
+                owner_id TEXT NOT NULL DEFAULT 'legacy',
                 operation TEXT NOT NULL,
                 status TEXT NOT NULL,
                 progress INTEGER NOT NULL DEFAULT 0,
@@ -126,10 +129,15 @@ def init_job_db() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs(created_at DESC)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status)")
         columns = {row[1] for row in conn.execute("PRAGMA table_info(jobs)").fetchall()}
+        if "owner_id" not in columns:
+            conn.execute("ALTER TABLE jobs ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'legacy'")
         if "output_mime" not in columns:
             conn.execute("ALTER TABLE jobs ADD COLUMN output_mime TEXT NOT NULL DEFAULT 'application/pdf'")
         if "result_json" not in columns:
             conn.execute("ALTER TABLE jobs ADD COLUMN result_json TEXT NOT NULL DEFAULT '{}'")
+        conn.execute("UPDATE jobs SET owner_id='legacy' WHERE owner_id IS NULL OR owner_id=''")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_owner_created ON jobs(owner_id, created_at DESC)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_owner_status ON jobs(owner_id, status)")
         # Multiple web processes may import this module. Only mark genuinely
         # stale workers as failed; live workers remain attached through SQLite.
         rows = conn.execute(
@@ -180,14 +188,28 @@ def _row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:
         data.pop("result_json", None)
     data["type"] = data.get("operation")
     data["download_ready"] = data.get("status") == "completed" and bool(data.get("output_path"))
+    data.pop("owner_id", None)
     data.pop("input_path", None)
     data.pop("output_path", None)
     return data
 
 
-def get_job(job_id: str, include_paths: bool = False) -> dict[str, Any] | None:
+def _normalize_owner_id(owner_id: str | None) -> str:
+    value = str(owner_id or "legacy")
+    if value == "legacy" or (len(value) == 64 and all(char in "0123456789abcdef" for char in value)):
+        return value
+    raise ValueError("invalid job owner")
+
+
+def get_job(job_id: str, include_paths: bool = False, owner_id: str | None = None) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if owner_id is None:
+            row = conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT * FROM jobs WHERE id=? AND owner_id=?",
+                (job_id, _normalize_owner_id(owner_id)),
+            ).fetchone()
     if row is None:
         return None
     if include_paths:
@@ -204,13 +226,19 @@ def get_job(job_id: str, include_paths: bool = False) -> dict[str, Any] | None:
     return _row_to_dict(row)
 
 
-def list_jobs(limit: int = 50) -> list[dict[str, Any]]:
+def list_jobs(limit: int = 50, owner_id: str | None = None) -> list[dict[str, Any]]:
     limit = max(1, min(int(limit), JOB_HISTORY_LIMIT))
     expire_jobs()
     with _connect() as conn:
-        rows = conn.execute(
-            "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
-        ).fetchall()
+        if owner_id is None:
+            rows = conn.execute(
+                "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM jobs WHERE owner_id=? ORDER BY created_at DESC LIMIT ?",
+                (_normalize_owner_id(owner_id), limit),
+            ).fetchall()
     return [_row_to_dict(row) for row in rows]
 
 
@@ -261,9 +289,24 @@ def _job_root_size() -> int:
     return total
 
 
-def _ensure_job_capacity(incoming_bytes: int = 0) -> None:
-    """Enforce queue, storage, and free-space limits before accepting a job."""
+def _owner_job_root_size(conn: sqlite3.Connection, owner_id: str) -> int:
+    rows = conn.execute("SELECT id FROM jobs WHERE owner_id=?", (owner_id,)).fetchall()
+    total = 0
+    for row in rows:
+        job_dir = JOB_ROOT / row["id"]
+        for base, _dirs, filenames in os.walk(job_dir):
+            for filename in filenames:
+                try:
+                    total += (Path(base) / filename).stat().st_size
+                except OSError:
+                    continue
+    return total
+
+
+def _ensure_job_capacity(incoming_bytes: int = 0, owner_id: str | None = None) -> None:
+    """Enforce global and per-owner queue, storage, and free-space limits."""
     incoming_bytes = max(0, int(incoming_bytes or 0))
+    normalized_owner = _normalize_owner_id(owner_id)
     with _capacity_lock:
         expire_jobs()
         prune_job_history()
@@ -273,12 +316,24 @@ def _ensure_job_capacity(incoming_bytes: int = 0) -> None:
                     "SELECT COUNT(*) FROM jobs WHERE status NOT IN ('completed','failed','cancelled','expired')"
                 ).fetchone()[0]
             )
+            owner_pending = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM jobs WHERE owner_id=? AND status NOT IN ('completed','failed','cancelled','expired')",
+                    (normalized_owner,),
+                ).fetchone()[0]
+            )
+            owner_storage = _owner_job_root_size(conn, normalized_owner)
         if pending >= MAX_PENDING_JOBS:
             raise ValueError(f"后台任务队列已满（最多 {MAX_PENDING_JOBS} 个待处理任务）")
+        if owner_pending >= MAX_PENDING_JOBS_PER_OWNER:
+            raise ValueError(f"当前会话的任务队列已满（最多 {MAX_PENDING_JOBS_PER_OWNER} 个待处理任务）")
 
         storage_limit = JOB_STORAGE_LIMIT_MB * 1024 * 1024
         if _job_root_size() + incoming_bytes > storage_limit:
             raise ValueError(f"任务存储空间已达到上限（{JOB_STORAGE_LIMIT_MB} MiB）")
+        owner_storage_limit = JOB_STORAGE_LIMIT_MB_PER_OWNER * 1024 * 1024
+        if owner_storage + incoming_bytes > owner_storage_limit:
+            raise ValueError(f"当前会话的任务存储已达到上限（{JOB_STORAGE_LIMIT_MB_PER_OWNER} MiB）")
 
         free_bytes = shutil.disk_usage(JOB_ROOT).free
         required_free = JOB_MIN_FREE_MB * 1024 * 1024 + incoming_bytes
@@ -318,31 +373,39 @@ def _save_upload(file_storage, destination: Path, *, require_pdf: bool = False, 
     return original
 
 
-def _insert_job(job_id: str, operation: str, original_name: str, input_path: Path, params: dict[str, Any]) -> dict[str, Any]:
+def _insert_job(
+    job_id: str,
+    operation: str,
+    original_name: str,
+    input_path: Path,
+    params: dict[str, Any],
+    owner_id: str,
+) -> dict[str, Any]:
     created_at = utc_now()
+    normalized_owner = _normalize_owner_id(owner_id)
     with _connect() as conn:
         conn.execute(
             """
             INSERT INTO jobs (
-                id, operation, status, progress, message, original_name,
+                id, owner_id, operation, status, progress, message, original_name,
                 input_path, params_json, created_at
-            ) VALUES (?, ?, 'queued', 0, '等待处理', ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, 'queued', 0, '等待处理', ?, ?, ?, ?)
             """,
-            (job_id, operation, original_name, str(input_path), json.dumps(params, ensure_ascii=False), created_at),
+            (job_id, normalized_owner, operation, original_name, str(input_path), json.dumps(params, ensure_ascii=False), created_at),
         )
     launch_job(job_id)
-    return get_job(job_id)
+    return get_job(job_id, owner_id=normalized_owner)
 
 
-def create_job(file_storage, operation: str, params: dict[str, Any]) -> dict[str, Any]:
+def create_job(file_storage, operation: str, params: dict[str, Any], owner_id: str = "legacy") -> dict[str, Any]:
     if operation not in ALLOWED_OPERATIONS:
         raise ValueError("unsupported job operation")
     if operation in {"workflow", "page_edit"}:
-        return create_multi_job([file_storage], operation, params)
+        return create_multi_job([file_storage], operation, params, owner_id=owner_id)
 
     job_id = uuid.uuid4().hex
     job_dir = JOB_ROOT / job_id
-    _ensure_job_capacity(_upload_size(file_storage))
+    _ensure_job_capacity(_upload_size(file_storage), owner_id=owner_id)
     job_dir.mkdir(parents=True, exist_ok=False)
     _secure_mkdir(job_dir)
     try:
@@ -354,19 +417,19 @@ def create_job(file_storage, operation: str, params: dict[str, Any]) -> dict[str
         else:
             input_path = job_dir / "input.pdf"
             original = _save_upload(file_storage, input_path, require_pdf=True)
-        return _insert_job(job_id, operation, original, input_path, params)
+        return _insert_job(job_id, operation, original, input_path, params, owner_id)
     except Exception:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise
 
 
-def create_multi_job(file_storages, operation: str, params: dict[str, Any]) -> dict[str, Any]:
+def create_multi_job(file_storages, operation: str, params: dict[str, Any], owner_id: str = "legacy") -> dict[str, Any]:
     if operation not in {"workflow", "page_edit"}:
         raise ValueError("unsupported multi-file job operation")
     files = list(file_storages)
     if not files:
         raise ValueError("至少需要一个 PDF")
-    _ensure_job_capacity(sum(_upload_size(storage) for storage in files))
+    _ensure_job_capacity(sum(_upload_size(storage) for storage in files), owner_id=owner_id)
     job_id = uuid.uuid4().hex
     job_dir = JOB_ROOT / job_id
     inputs_dir = job_dir / "inputs"
@@ -383,7 +446,7 @@ def create_multi_job(file_storages, operation: str, params: dict[str, Any]) -> d
         manifest_path.write_text(json.dumps({"files": manifest}, ensure_ascii=False, indent=2), encoding="utf-8")
         _secure_file(manifest_path)
         label = manifest[0]["name"] if len(manifest) == 1 else f"{len(manifest)} 个 PDF"
-        return _insert_job(job_id, operation, label, manifest_path, params)
+        return _insert_job(job_id, operation, label, manifest_path, params, owner_id)
     except Exception:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise
@@ -644,12 +707,12 @@ def _monitor_process(job_id: str, process: subprocess.Popen) -> None:
     launch_pending_jobs()
 
 
-def cancel_job(job_id: str) -> dict[str, Any] | None:
-    job = get_job(job_id, include_paths=True)
+def cancel_job(job_id: str, owner_id: str | None = None) -> dict[str, Any] | None:
+    job = get_job(job_id, include_paths=True, owner_id=owner_id)
     if not job:
         return None
     if job["status"] in _STATUS_TERMINAL:
-        return get_job(job_id)
+        return get_job(job_id, owner_id=owner_id)
 
     update_job(job_id, status="cancelling", message="正在取消")
     with _process_lock:
@@ -675,11 +738,11 @@ def cancel_job(job_id: str) -> dict[str, Any] | None:
         error_code="JOB_CANCELLED",
         error_message="任务由用户取消。",
     )
-    return get_job(job_id)
+    return get_job(job_id, owner_id=owner_id)
 
 
-def retry_job(job_id: str) -> dict[str, Any] | None:
-    old = get_job(job_id, include_paths=True)
+def retry_job(job_id: str, owner_id: str | None = None) -> dict[str, Any] | None:
+    old = get_job(job_id, include_paths=True, owner_id=owner_id)
     if not old:
         return None
     if old["status"] not in {"failed", "cancelled", "expired"}:
@@ -690,7 +753,7 @@ def retry_job(job_id: str) -> dict[str, Any] | None:
 
     new_id = uuid.uuid4().hex
     job_dir = JOB_ROOT / new_id
-    _ensure_job_capacity(source.stat().st_size if source.is_file() else 0)
+    _ensure_job_capacity(source.stat().st_size if source.is_file() else 0, owner_id=old["owner_id"])
     job_dir.mkdir(parents=True, exist_ok=False)
     _secure_mkdir(job_dir)
     old_job_dir = source.parent
@@ -711,25 +774,25 @@ def retry_job(job_id: str) -> dict[str, Any] | None:
         conn.execute(
             """
             INSERT INTO jobs (
-                id, operation, status, progress, message, original_name,
+                id, owner_id, operation, status, progress, message, original_name,
                 input_path, params_json, attempt, parent_id, created_at
-            ) VALUES (?, ?, 'queued', 0, '等待处理', ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, 'queued', 0, '等待处理', ?, ?, ?, ?, ?, ?)
             """,
             (
-                new_id, old["operation"], old["original_name"], str(new_input),
+                new_id, old["owner_id"], old["operation"], old["original_name"], str(new_input),
                 old["params_json"], int(old.get("attempt") or 1) + 1, job_id, utc_now(),
             ),
         )
     launch_job(new_id)
-    return get_job(new_id)
+    return get_job(new_id, owner_id=old["owner_id"])
 
 
-def delete_job(job_id: str) -> bool:
-    job = get_job(job_id, include_paths=True)
+def delete_job(job_id: str, owner_id: str | None = None) -> bool:
+    job = get_job(job_id, include_paths=True, owner_id=owner_id)
     if not job:
         return False
     if job["status"] not in _STATUS_TERMINAL:
-        cancel_job(job_id)
+        cancel_job(job_id, owner_id=owner_id)
     with _connect() as conn:
         conn.execute("DELETE FROM jobs WHERE id=?", (job_id,))
     shutil.rmtree(JOB_ROOT / job_id, ignore_errors=True)

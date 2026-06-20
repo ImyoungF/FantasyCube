@@ -147,7 +147,7 @@ export default function TaskCenter({ onClose }) {
           <section className="task-lifecycle" aria-label="任务生命周期">
             <span><i>1</i><strong>提交任务</strong><small>上传文件与参数</small></span>
             <b />
-            <span><i>2</i><strong>安全排队</strong><small>按本机并发顺序启动</small></span>
+            <span><i>2</i><strong>安全排队</strong><small>按服务端并发顺序启动</small></span>
             <b />
             <span><i>3</i><strong>隔离处理</strong><small>独立进程显示实时进度</small></span>
             <b />

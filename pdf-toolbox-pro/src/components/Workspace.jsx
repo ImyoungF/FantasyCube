@@ -126,7 +126,7 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
           <strong>{tool.name}</strong>
           <small>{tool.desc}</small>
         </div>
-        <span className="workspace-topbar__local"><ShieldCheck size={14} /> 本地处理</span>
+        <span className="workspace-topbar__local"><ShieldCheck size={14} /> 会话隔离</span>
         {files.length > 0 && (
           <button className="fc-button fc-button--quiet" onClick={clearFiles}>
             <Trash2 size={14} /> 清空文件

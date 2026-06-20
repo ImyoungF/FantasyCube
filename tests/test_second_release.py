@@ -79,7 +79,7 @@ def write_executable(path: Path, content: str) -> None:
 
 def test_health_is_public_1_0_2(client):
     payload = client.get("/api/v1/health").get_json()
-    assert payload["version"] == "1.0.2"
+    assert payload["version"] == "1.0.3"
     assert isinstance(payload.get("tools"), int) and payload["tools"] > 0
 
 

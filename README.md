@@ -1,14 +1,14 @@
-# FantasyCube · 本地 PDF 工作台
+# FantasyCube · PDF 工作台
 
-[![Version](https://img.shields.io/badge/version-1.0.2-blue)](https://github.com/ImyoungF/FantasyCube/releases)
+[![Version](https://img.shields.io/badge/version-1.0.3-blue)](https://github.com/ImyoungF/FantasyCube/releases)
 [![Python](https://img.shields.io/badge/python-3.10+-blue?logo=python)](https://python.org)
 [![React](https://img.shields.io/badge/react-19-61dafb?logo=react)](https://react.dev)
 [![Flask](https://img.shields.io/badge/flask-3.x-black?logo=flask)](https://flask.palletsprojects.com/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-46%20passed-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/tests-51%20passed-brightgreen)](tests/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-> 一个完全在本机运行的 PDF 工具箱。React 19 前端 + Flask 后端，支持 27 种 PDF 操作、智能压缩、OCR、自动化流水线和任务队列。
+> React 19 + Flask PDF 工具箱，支持本机自托管和公开服务器部署。公开站点会通过 HTTPS 上传文件到服务器临时处理，并使用匿名会话隔离后台任务。
 
 [中文文档](README.md) · [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
 
@@ -35,7 +35,7 @@
 
 ## 为什么选择 FantasyCube
 
-- **完全本地** — 你的 PDF 永远不会离开你的电脑
+- **部署方式透明** — 本机部署时文件留在设备；在线站点会明确提示上传服务器临时处理
 - **27 种工具** — 合并、拆分、旋转、水印、加密、OCR、压缩、格式转换...
 - **智能压缩** — 多候选竞赛 + 清晰度守门，在体积和质量间自动寻找最优解
 - **自动化流水线** — 像搭积木一样组合处理步骤，一键批量执行
@@ -76,7 +76,7 @@ python server.py
 http://127.0.0.1:8082
 ```
 
-使用 Docker 或把服务监听到非回环地址时，必须设置至少 24 字符的 `FANTASYCUBE_API_TOKEN`。网页会显示令牌输入界面，令牌仅保存在当前标签页的 `sessionStorage`。
+使用 Docker 或把服务监听到非回环地址时，必须设置至少 24 字符的 `FANTASYCUBE_API_TOKEN`。公开部署还必须设置 `FANTASYCUBE_PUBLIC_MODE=1`、至少 32 字符的 `FANTASYCUBE_SESSION_SECRET` 和 HTTPS 安全 Cookie。网页令牌仅保存在当前标签页的 `sessionStorage`。
 
 ### 4. 可选：安装高级引擎
 
@@ -109,10 +109,10 @@ graph LR
     H --> J[隔离 Worker 子进程]
 ```
 
-**前端**：React 19 + Vite 8 + TailwindCSS 4 + Zustand 状态管理  
-**后端**：Flask + 5 蓝图（25+ REST 端点）  
-**任务引擎**：异步 Worker、并发控制、资源隔离、超时保护  
-**存储**：SQLite 用户数据目录，无需管理员权限  
+**前端**：React 19 + Vite 8 + TailwindCSS 4 + Zustand 状态管理
+**后端**：Flask + 5 蓝图（25+ REST 端点）
+**任务引擎**：异步 Worker、并发控制、资源隔离、超时保护
+**存储**：SQLite 用户数据目录；后台任务以签名的匿名浏览器会话隔离
 
 ---
 
@@ -202,9 +202,17 @@ POST /api/v1/convert/img/pdf        POST /api/v1/misc/add-page-numbers
 | `FANTASYCUBE_JOB_HISTORY_LIMIT` | `200` | 保留的终态任务记录上限 |
 | `FANTASYCUBE_JOB_RECORD_RETENTION_DAYS` | `7` | 终态任务记录最长保留天数 |
 | `FANTASYCUBE_MAX_PENDING_JOBS` | `100` | 排队及运行任务总上限 |
+| `FANTASYCUBE_MAX_PENDING_JOBS_PER_OWNER` | `10` | 单匿名会话待处理任务上限 |
 | `FANTASYCUBE_JOB_STORAGE_LIMIT_MB` | `4096` | 任务目录总容量上限 |
+| `FANTASYCUBE_JOB_STORAGE_LIMIT_MB_PER_OWNER` | `1024` | 单匿名会话任务存储上限 |
 | `FANTASYCUBE_JOB_MIN_FREE_MB` | `512` | 接受新任务所需最小磁盘余量 |
 | `FANTASYCUBE_API_TOKEN` | 空 | 非回环监听时必须设置，至少 24 字符 |
+| `FANTASYCUBE_ADMIN_TOKEN` | 空 | 管理员专用令牌，不得与普通 API Token 相同 |
+
+公网部署脚本不会把管理员 Token 注入普通浏览器请求。管理员操作应通过服务器本机、SSH 隧道或单独受保护的管理入口执行。
+| `FANTASYCUBE_PUBLIC_MODE` | `0` | 公开服务器模式；启用后强制要求会话签名密钥 |
+| `FANTASYCUBE_SESSION_SECRET` | 空 | 签名匿名会话 Cookie，公开模式至少 32 字符 |
+| `FANTASYCUBE_SESSION_COOKIE_SECURE` | `0` | HTTPS 公网部署必须设为 `1` |
 
 ---
 
@@ -235,7 +243,7 @@ pip install -r app/requirements-dev.txt
 python scripts/verify_release.py --install-frontend
 ```
 
-该命令会执行 Python 编译、前端 lint/build、46 项 pytest、Ruff、静态文件同步、两次确定性打包和 ZIP 完整性校验。可在安装 Docker 后追加 `--docker`。
+该命令会执行 Python 编译、前端 lint/build、51 项 pytest、Ruff、静态文件同步、两次确定性打包和 ZIP 完整性校验。可在安装 Docker 后追加 `--docker`。
 
 ```
 tests/

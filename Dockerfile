@@ -16,6 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FANTASYCUBE_DATA_DIR=/data \
     FANTASYCUBE_JOB_ROOT=/data/jobs \
     FANTASYCUBE_JOB_STORAGE_LIMIT_MB=4096 \
+    FANTASYCUBE_JOB_STORAGE_LIMIT_MB_PER_OWNER=1024 \
+    FANTASYCUBE_MAX_PENDING_JOBS_PER_OWNER=10 \
     FANTASYCUBE_JOB_MIN_FREE_MB=512
 
 RUN sed -i "s|deb.debian.org|mirrors.ustc.edu.cn|g" /etc/apt/sources.list.d/debian.sources 2>/dev/null || sed -i "s|deb.debian.org|mirrors.ustc.edu.cn|g" /etc/apt/sources.list; apt-get update && apt-get install -y --no-install-recommends \
@@ -54,6 +56,7 @@ VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl --fail --silent http://127.0.0.1:8082/health >/dev/null || exit 1
 
-# A token is intentionally not baked into the image. Supply a random value of
-# at least 24 characters with -e FANTASYCUBE_API_TOKEN=... when starting it.
+# Secrets are intentionally not baked into the image. Supply a random API token.
+# For a public HTTPS deployment also set FANTASYCUBE_PUBLIC_MODE=1, a random
+# FANTASYCUBE_SESSION_SECRET (32+ chars), and FANTASYCUBE_SESSION_COOKIE_SECURE=1.
 CMD ["python", "server.py"]

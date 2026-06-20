@@ -27,7 +27,7 @@ export default function ShowcaseCard({ visible }) {
           <BrandLogo size={40} className="showcase-card__logo" />
           <div>
             <strong>FantasyCube</strong>
-            <small><i /> 本地工作台已就绪</small>
+            <small><i /> 处理服务已就绪</small>
           </div>
           <span className="showcase-card__live"><Activity size={14} /> LIVE</span>
         </div>
@@ -47,7 +47,7 @@ export default function ShowcaseCard({ visible }) {
         <div className="showcase-stats">
           <div><strong>{visible ? <CountUp end={27} duration={1200} /> : 27}</strong><span>工具</span></div>
           <div><strong>{visible ? <CountUp end={7} duration={1000} /> : 7}</strong><span>分类</span></div>
-          <div><strong>{visible ? <CountUp end={100} suffix="%" duration={1400} /> : '100%'}</strong><span>本地</span></div>
+          <div><strong>{visible ? <CountUp end={24} suffix="h" duration={1400} /> : '24h'}</strong><span>自动过期</span></div>
         </div>
 
       </div>

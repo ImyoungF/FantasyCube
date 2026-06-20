@@ -138,9 +138,9 @@ export default function HomeScreen({ tools, recentTools = [], onSelect }) {
           <div className="home-hero__copy">
             <h1>
               伏案理文，<br />
-              <span>离线无忧</span>
+              <span>安全高效</span>
             </h1>
-            <p>更多功能正在逐步上线，敬请期待</p>
+            <p>在线站点会将文件加密传输至服务器临时处理，任务按匿名会话隔离。</p>
 
             <div className="home-hero__actions">
               <button className="fc-button fc-button--primary fc-button--large" onClick={scrollToTools}>
@@ -217,9 +217,9 @@ export default function HomeScreen({ tools, recentTools = [], onSelect }) {
       <footer className="home-footer">
         <div>
           <strong>FantasyCube</strong>
-          <span>Python + React · Local-first PDF workspace</span>
+          <span>Python + React · Privacy-aware PDF workspace</span>
         </div>
-        <a href="/api/docs" target="_blank" rel="noopener noreferrer">API 文档 <ArrowRight size={13} /></a>
+        <span className="home-footer__links"><a href="/privacy" target="_blank" rel="noopener noreferrer">隐私政策</a><a href="/terms" target="_blank" rel="noopener noreferrer">使用条款</a><a href="/api/docs" target="_blank" rel="noopener noreferrer">API 文档 <ArrowRight size={13} /></a></span>
       </footer>
     </div>
   );

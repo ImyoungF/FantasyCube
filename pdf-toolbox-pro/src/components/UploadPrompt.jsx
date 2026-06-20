@@ -12,7 +12,7 @@ export default function UploadPrompt({
   isDragActive = false,
   title = '拖入 PDF 开始编辑',
   activeTitle = '松开即可载入 PDF',
-  subtitle = '或点击选择本机文件，处理过程不会上传云端',
+  subtitle = '或点击选择本机文件；在线站点会上传服务器临时处理',
   buttonLabel = '选择 PDF',
   className = '',
 }) {

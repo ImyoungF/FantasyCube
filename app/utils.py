@@ -7,6 +7,7 @@ import io
 import logging
 import os
 import re
+import secrets
 import tempfile
 import threading
 import time
@@ -20,7 +21,7 @@ from urllib.parse import urlsplit
 
 import pypdfium2 as pdfium
 import pytesseract
-from flask import g, jsonify, request, send_file
+from flask import g, jsonify, request, send_file, session
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from werkzeug.exceptions import BadRequest, HTTPException, RequestEntityTooLarge
@@ -28,10 +29,44 @@ from werkzeug.exceptions import BadRequest, HTTPException, RequestEntityTooLarge
 LOGGER = logging.getLogger("fantasycube")
 
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+OWNER_ID_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
 
 def current_request_id() -> str:
     return str(getattr(g, "request_id", "") or uuid.uuid4().hex)
+
+
+
+def current_owner_id() -> str:
+    """Return the anonymous browser-session owner identifier for this request."""
+    owner_id = str(getattr(g, "owner_id", "") or "")
+    if not OWNER_ID_PATTERN.fullmatch(owner_id):
+        raise RuntimeError("request owner session is unavailable")
+    return owner_id
+
+
+def owner_session_middleware(app) -> None:
+    """Assign a signed, HttpOnly anonymous owner session to API clients."""
+    @app.before_request
+    def assign_owner_session():
+        if not request.path.startswith("/api/") or request.path in {"/api/v1/health"}:
+            return None
+        owner_id = str(session.get("owner_id") or "")
+        if not OWNER_ID_PATTERN.fullmatch(owner_id):
+            owner_id = secrets.token_hex(32)
+            session.clear()
+            session["owner_id"] = owner_id
+            session.permanent = True
+        g.owner_id = owner_id
+        return None
+
+
+def supplied_bearer_token() -> str:
+    """Extract the supported API credential without logging or normalizing it."""
+    supplied = request.headers.get("Authorization", "").strip()
+    if supplied.lower().startswith("bearer "):
+        return supplied[7:].strip()
+    return request.headers.get("X-FantasyCube-Token", "").strip()
 
 
 def internal_error(public_message: str = "internal server error", status: int = 500):
@@ -600,14 +635,13 @@ def access_control_middleware(app) -> None:
             return None
 
         token = os.environ.get("FANTASYCUBE_API_TOKEN", "")
-        require_auth = bool(token) or os.environ.get("FANTASYCUBE_REQUIRE_AUTH", "0").strip().lower() in {"1", "true", "yes", "on"}
+        admin_token = os.environ.get("FANTASYCUBE_ADMIN_TOKEN", "")
+        require_auth = bool(token or admin_token) or os.environ.get("FANTASYCUBE_REQUIRE_AUTH", "0").strip().lower() in {"1", "true", "yes", "on"}
         if require_auth:
-            supplied = request.headers.get("Authorization", "")
-            if supplied.lower().startswith("bearer "):
-                supplied = supplied[7:].strip()
-            else:
-                supplied = request.headers.get("X-FantasyCube-Token", "")
-            if not token or not hmac.compare_digest(supplied, token):
+            supplied = supplied_bearer_token()
+            valid_user = bool(token) and hmac.compare_digest(supplied, token)
+            valid_admin = bool(admin_token) and hmac.compare_digest(supplied, admin_token)
+            if not (valid_user or valid_admin):
                 response = jsonify({"error": "authentication required"})
                 response.status_code = 401
                 response.headers["WWW-Authenticate"] = 'Bearer realm="FantasyCube"'
@@ -636,6 +670,12 @@ def security_headers_middleware(app) -> None:
         )
         if request.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
+        elif request.path.startswith("/assets/"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif request.path in {"/", "/index.html"}:
+            response.headers["Cache-Control"] = "no-cache"
+        else:
+            response.headers.setdefault("Cache-Control", "public, max-age=3600")
         if request.is_secure:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers.pop("Server", None)

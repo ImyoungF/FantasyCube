@@ -64,7 +64,7 @@ export default function AuthGate({ children }) {
     return (
       <div className="auth-gate auth-gate--loading">
         <LoaderCircle className="spin" size={28} />
-        <span>正在检查本机服务…</span>
+        <span>正在检查 FantasyCube 服务…</span>
       </div>
     );
   }
