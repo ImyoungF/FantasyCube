@@ -1,242 +1,288 @@
 # -*- coding: utf-8 -*-
-from flask import Blueprint, request, send_file, jsonify
-from utils import cleanup, make_tmp, send_pdf, send_zip, get_files, page_range_spec, hex_to_rgb, pdf_pages_to_images
-import io, os, re, zipfile, tempfile, json, base64
-from pypdf import PdfReader, PdfWriter
-from PIL import Image, ImageFilter, ImageEnhance, ImageDraw, ImageFont
-import pypdfium2 as pdfium
+"""PDF, image, text, and basic Office conversion routes."""
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
 import pdfplumber
-
-from reportlab.pdfgen import canvas as rl_canvas
+from flask import Blueprint, jsonify, request, send_file
+from PIL import Image
+from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import mm
-import reportlab
+from reportlab.pdfgen import canvas as rl_canvas
 
-convert_bp = Blueprint('convert', __name__)
+from utils import get_files, internal_error, pdf_pages_to_images, send_pdf, send_zip
 
-# ================================================================
+convert_bp = Blueprint("convert", __name__)
+MAX_EXTRACTED_TEXT = 50 * 1024 * 1024
+MAX_TABLE_CELLS = 500_000
+MAX_OFFICE_ITEMS = 100_000
+
+
+def _error(message: str, status: int = 400):
+    return jsonify({"error": message}), status
+
+
+def _safe_excel_text(value) -> str:
+    text = "" if value is None else str(value)
+    if text.startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
+
+def _bounded_dpi() -> int:
+    try:
+        value = int(request.form.get("dpi", 200))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid DPI") from exc
+    return max(50, min(value, 300))
+
 
 @convert_bp.route("/api/v1/convert/pdf/img", methods=["POST"])
 def pdf_to_img():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    fmt = request.form.get("imageFormat", "png").lower()
-    if fmt not in {"png", "jpg", "webp", "tiff"}:
-        return jsonify({"error": "unsupported image format"}), 400
-    color_type = request.form.get("colorType", "color")
-    dpi = max(50, min(int(request.form.get("dpi", 200)), 300))
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    image_format = request.form.get("imageFormat", "png").lower()
+    if image_format not in {"png", "jpg", "webp", "tiff"}:
+        return _error("unsupported image format")
+    color_type = request.form.get("colorType", "color").lower()
+    if color_type not in {"color", "grayscale", "blackwhite"}:
+        return _error("unsupported color mode")
+    images = []
+    converted = []
     try:
-        pdf_bytes = files[0].stream.read()
-        images = pdf_pages_to_images(pdf_bytes, dpi=dpi)
+        images = pdf_pages_to_images(files[0].stream.read(), dpi=_bounded_dpi())
         if not images:
-            return jsonify({"error": "no pages"}), 500
-        if len(images) == 1:
-            buf = io.BytesIO()
-            img = images[0]
-            if color_type == "grayscale": img = img.convert("L")
-            elif color_type == "blackwhite": img = img.convert("1")
-            fmt_save = "JPEG" if fmt == "jpg" else fmt.upper()
-            img.save(buf, format=fmt_save)
-            buf.seek(0)
-            return send_file(buf, mimetype=f"image/{fmt}",
-                             as_attachment=True, download_name=f"page1.{fmt}")
-        else:
-            files_dict = {}
-            for i, img in enumerate(images):
-                if color_type == "grayscale": img = img.convert("L")
-                elif color_type == "blackwhite": img = img.convert("1")
-                buf2 = io.BytesIO()
-                fmt_save = "JPEG" if fmt == "jpg" else fmt.upper()
-                img.save(buf2, format=fmt_save)
-                files_dict[f"page_{i+1}.{fmt}"] = buf2.getvalue()
-            return send_zip(files_dict, "images.zip")
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
+            return _error("PDF has no pages")
+        output: dict[str, bytes] = {}
+        save_format = "JPEG" if image_format == "jpg" else image_format.upper()
+        for index, image in enumerate(images, start=1):
+            current = image
+            if color_type == "grayscale":
+                current = image.convert("L")
+                converted.append(current)
+            elif color_type == "blackwhite":
+                current = image.convert("1")
+                converted.append(current)
+            buffer = io.BytesIO()
+            options = {"quality": 92, "optimize": True} if save_format == "JPEG" else {}
+            current.save(buffer, format=save_format, **options)
+            output[f"page_{index}.{image_format}"] = buffer.getvalue()
+        if len(output) == 1:
+            data = io.BytesIO(next(iter(output.values())))
+            mime = {"jpg": "image/jpeg", "tiff": "image/tiff"}.get(image_format, f"image/{image_format}")
+            return send_file(data, mimetype=mime, as_attachment=True, download_name=f"page1.{image_format}")
+        return send_zip(output, "images.zip")
+    except ValueError as exc:
+        return _error(str(exc))
+    except Exception:
+        return internal_error("unable to convert PDF to images")
+    finally:
+        for image in converted + images:
+            image.close()
 
 
 @convert_bp.route("/api/v1/convert/img/pdf", methods=["POST"])
 def img_to_pdf():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    color_type = request.form.get("colorType", "color")
-    writer = PdfWriter()
-    for f in files:
-        img = Image.open(f.stream).convert("RGB")
-        if color_type == "grayscale": img = img.convert("L").convert("RGB")
-        elif color_type == "blackwhite": img = img.convert("1").convert("RGB")
-        buf = io.BytesIO()
-        img.save(buf, format="PDF")
-        buf.seek(0)
-        img_reader = PdfReader(buf)
-        writer.add_page(img_reader.pages[0])
-    return send_pdf(writer, "converted.pdf")
+    files, error, status = get_files(kind="image")
+    if error:
+        return _error(error, status)
+    color_type = request.form.get("colorType", "color").lower()
+    if color_type not in {"color", "grayscale", "blackwhite"}:
+        return _error("unsupported color mode")
+    try:
+        writer = PdfWriter()
+        for upload in files:
+            upload.stream.seek(0)
+            with Image.open(upload.stream) as source:
+                image = source.convert("RGB")
+                try:
+                    if color_type == "grayscale":
+                        converted = image.convert("L").convert("RGB")
+                        image.close()
+                        image = converted
+                    elif color_type == "blackwhite":
+                        converted = image.convert("1").convert("RGB")
+                        image.close()
+                        image = converted
+                    buffer = io.BytesIO()
+                    image.save(buffer, format="PDF", resolution=150)
+                    buffer.seek(0)
+                    writer.add_page(PdfReader(buffer).pages[0])
+                finally:
+                    image.close()
+        return send_pdf(writer, "converted.pdf")
+    except Exception:
+        return internal_error("unable to convert images to PDF")
 
+
+def _draw_lines(canvas, lines, *, font="Helvetica", size=11, margin=50, line_height=15):
+    canvas.setFont(font, size)
+    y = A4[1] - margin
+    count = 0
+    for line in lines:
+        count += 1
+        if count > MAX_OFFICE_ITEMS:
+            raise ValueError("document contains too much text")
+        if y < margin:
+            canvas.showPage()
+            canvas.setFont(font, size)
+            y = A4[1] - margin
+        canvas.drawString(margin, y, str(line)[:500])
+        y -= line_height
 
 
 @convert_bp.route("/api/v1/convert/file/pdf", methods=["POST"])
 def office_to_pdf():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    f = files[0]
-    fname = (f.filename or "").lower()
-    tmp_src = make_tmp(os.path.splitext(f.filename or "input.docx")[1])
-    with open(tmp_src, "wb") as wf:
-        wf.write(f.stream.read())
+    files, error, status = get_files(kind="office_legacy", max_files=1)
+    if error:
+        return _error(error, status)
+    upload = files[0]
+    suffix = Path(upload.filename or "").suffix.lower()
     try:
-        if fname.endswith((".docx", ".doc")):
+        buffer = io.BytesIO()
+        canvas = rl_canvas.Canvas(buffer, pagesize=A4)
+        if suffix == ".docx":
             from docx import Document
-            doc = Document(tmp_src)
-            buf = io.BytesIO()
-            c = rl_canvas.Canvas(buf, pagesize=A4)
-            c.setFont("Helvetica", 11)
-            y = A4[1] - 50
-            for para in doc.paragraphs:
-                if para.text.strip():
-                    for line in para.text.split("\n"):
-                        if y < 50:
-                            c.showPage()
-                            c.setFont("Helvetica", 11)
-                            y = A4[1] - 50
-                        c.drawString(50, y, line[:120])
-                        y -= 15
-            c.save()
-            buf.seek(0)
-            cleanup(tmp_src)
-            return send_file(buf, mimetype="application/pdf",
-                             as_attachment=True, download_name="converted.pdf")
-        elif fname.endswith(".xlsx"):
-            import openpyxl
-            wb = openpyxl.load_workbook(tmp_src)
-            ws = wb.active
-            buf = io.BytesIO()
-            c = rl_canvas.Canvas(buf, pagesize=A4)
-            c.setFont("Helvetica", 8)
-            y = A4[1] - 30
-            for row in ws.iter_rows(values_only=True):
-                text = " | ".join([str(cell) if cell is not None else "" for cell in row])
-                if y < 30:
-                    c.showPage(); c.setFont("Helvetica", 8); y = A4[1] - 30
-                c.drawString(30, y, text[:150])
-                y -= 12
-            c.save()
-            buf.seek(0)
-            cleanup(tmp_src)
-            return send_file(buf, mimetype="application/pdf",
-                             as_attachment=True, download_name="converted.pdf")
-        elif fname.endswith(".pptx"):
-            from pptx import Presentation
-            prs = Presentation(tmp_src)
-            buf = io.BytesIO()
-            c = rl_canvas.Canvas(buf, pagesize=A4)
-            for slide in prs.slides:
-                c.setFont("Helvetica-Bold", 14)
-                y = A4[1] - 50
-                for shape in slide.shapes:
-                    if shape.has_text_frame:
-                        for para in shape.text_frame.paragraphs:
-                            if para.text.strip():
-                                c.drawString(50, y, para.text[:120])
-                                y -= 16
-                c.showPage()
-            c.save()
-            buf.seek(0)
-            cleanup(tmp_src)
-            return send_file(buf, mimetype="application/pdf",
-                             as_attachment=True, download_name="converted.pdf")
-        else:
-            cleanup(tmp_src)
-            return jsonify({"error": "unsupported file type"}), 400
-    except Exception as e:
-        cleanup(tmp_src)
-        return jsonify({"error": str(e)}), 500
 
+            document = Document(upload.stream)
+            lines = (line for paragraph in document.paragraphs for line in paragraph.text.splitlines() if line.strip())
+            _draw_lines(canvas, lines)
+        elif suffix == ".xlsx":
+            import openpyxl
+
+            workbook = openpyxl.load_workbook(upload.stream, read_only=True, data_only=True)
+            try:
+                sheet = workbook.active
+                lines = (
+                    " | ".join(_safe_excel_text(cell) for cell in row)
+                    for row in sheet.iter_rows(values_only=True)
+                )
+                _draw_lines(canvas, lines, size=8, margin=30, line_height=12)
+            finally:
+                workbook.close()
+        elif suffix == ".pptx":
+            from pptx import Presentation
+
+            presentation = Presentation(upload.stream)
+            lines = []
+            for slide in presentation.slides:
+                for shape in slide.shapes:
+                    if getattr(shape, "has_text_frame", False):
+                        lines.extend(paragraph.text for paragraph in shape.text_frame.paragraphs if paragraph.text.strip())
+                lines.append("--- Slide ---")
+            _draw_lines(canvas, lines, size=10)
+        else:
+            return _error("unsupported file type")
+        canvas.save()
+        buffer.seek(0)
+        return send_file(buffer, mimetype="application/pdf", as_attachment=True, download_name="converted.pdf")
+    except ValueError as exc:
+        return _error(str(exc))
+    except Exception:
+        return internal_error("unable to convert Office document")
+
+
+def _open_pdf(upload):
+    upload.stream.seek(0)
+    return pdfplumber.open(upload.stream)
 
 
 @convert_bp.route("/api/v1/convert/pdf/word", methods=["POST"])
 def pdf_to_word():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    tmp_src = make_tmp(".pdf")
-    with open(tmp_src, "wb") as wf:
-        wf.write(files[0].stream.read())
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
     try:
         from docx import Document
-        doc = Document()
-        with pdfplumber.open(tmp_src) as pdf:
-            for page in pdf.pages:
-                text = page.extract_text()
-                if text:
-                    for line in text.split("\n"):
-                        doc.add_paragraph(line)
-                doc.add_paragraph("--- Page Break ---")
-        buf = io.BytesIO()
-        doc.save(buf)
-        buf.seek(0)
-        cleanup(tmp_src)
-        return send_file(buf,
-            mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            as_attachment=True, download_name="converted.docx")
-    except Exception as e:
-        cleanup(tmp_src)
-        return jsonify({"error": str(e)}), 500
 
+        document = Document()
+        text_bytes = 0
+        with _open_pdf(files[0]) as pdf:
+            for page_number, page in enumerate(pdf.pages, start=1):
+                text = page.extract_text() or ""
+                text_bytes += len(text.encode("utf-8"))
+                if text_bytes > MAX_EXTRACTED_TEXT:
+                    raise ValueError("extracted text exceeds the safe limit")
+                for line in text.splitlines():
+                    document.add_paragraph(line)
+                if page_number < len(pdf.pages):
+                    document.add_page_break()
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+        return send_file(
+            buffer,
+            mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            as_attachment=True,
+            download_name="converted.docx",
+        )
+    except ValueError as exc:
+        return _error(str(exc))
+    except Exception:
+        return internal_error("unable to convert PDF to Word")
 
 
 @convert_bp.route("/api/v1/convert/pdf/xlsx", methods=["POST"])
 def pdf_to_excel():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    tmp_src = make_tmp(".pdf")
-    with open(tmp_src, "wb") as wf:
-        wf.write(files[0].stream.read())
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
     try:
         import openpyxl
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        with pdfplumber.open(tmp_src) as pdf:
-            row_idx = 1
-            for page in pdf.pages:
-                tables = page.extract_tables()
-                for table in tables:
-                    for row in table:
-                        for col_idx, cell in enumerate(row, 1):
-                            ws.cell(row=row_idx, column=col_idx,
-                                    value=str(cell) if cell else "")
-                        row_idx += 1
-                    row_idx += 1
-        buf = io.BytesIO()
-        wb.save(buf)
-        buf.seek(0)
-        cleanup(tmp_src)
-        return send_file(buf,
-            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            as_attachment=True, download_name="converted.xlsx")
-    except Exception as e:
-        cleanup(tmp_src)
-        return jsonify({"error": str(e)}), 500
 
+        workbook = openpyxl.Workbook(write_only=True)
+        sheet = workbook.create_sheet("Extracted")
+        cells = 0
+        with _open_pdf(files[0]) as pdf:
+            for page in pdf.pages:
+                for table in page.extract_tables():
+                    for row in table:
+                        cells += len(row)
+                        if cells > MAX_TABLE_CELLS:
+                            raise ValueError("extracted table exceeds the safe limit")
+                        sheet.append([_safe_excel_text(cell) for cell in row])
+                    sheet.append([])
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+        buffer.seek(0)
+        return send_file(
+            buffer,
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            as_attachment=True,
+            download_name="converted.xlsx",
+        )
+    except ValueError as exc:
+        return _error(str(exc))
+    except Exception:
+        return internal_error("unable to convert PDF to Excel")
 
 
 @convert_bp.route("/api/v1/convert/pdf/text", methods=["POST"])
 def pdf_to_text():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    tmp_src = make_tmp(".pdf")
-    with open(tmp_src, "wb") as wf:
-        wf.write(files[0].stream.read())
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
     try:
         parts = []
-        with pdfplumber.open(tmp_src) as pdf:
+        total = 0
+        with _open_pdf(files[0]) as pdf:
             for page in pdf.pages:
-                text = page.extract_text()
-                if text: parts.append(text)
-        cleanup(tmp_src)
-        buf = io.BytesIO("\n\n".join(parts).encode("utf-8"))
-        return send_file(buf, mimetype="text/plain",
-                         as_attachment=True, download_name="extracted.txt")
-    except Exception as e:
-        cleanup(tmp_src)
-        return jsonify({"error": str(e)}), 500
-
-
+                text = page.extract_text() or ""
+                total += len(text.encode("utf-8"))
+                if total > MAX_EXTRACTED_TEXT:
+                    raise ValueError("extracted text exceeds the safe limit")
+                if text:
+                    parts.append(text)
+        return send_file(
+            io.BytesIO("\n\n".join(parts).encode("utf-8")),
+            mimetype="text/plain; charset=utf-8",
+            as_attachment=True,
+            download_name="extracted.txt",
+        )
+    except ValueError as exc:
+        return _error(str(exc))
+    except Exception:
+        return internal_error("unable to extract PDF text")

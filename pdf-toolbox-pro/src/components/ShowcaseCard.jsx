@@ -1,4 +1,4 @@
-import { Activity, CheckCircle2, FileText, ScanText, ShieldCheck } from 'lucide-react';
+import { Activity, CheckCircle2, FileText } from 'lucide-react';
 import CountUp from './CountUp';
 import BrandLogo from './BrandLogo';
 
@@ -26,8 +26,8 @@ export default function ShowcaseCard({ visible }) {
         <div className="showcase-card__header">
           <BrandLogo size={40} className="showcase-card__logo" />
           <div>
-            <strong>Workspace overview</strong>
-            <small><i /> 系统就绪 · 本地运行</small>
+            <strong>FantasyCube</strong>
+            <small><i /> 本地工作台已就绪</small>
           </div>
           <span className="showcase-card__live"><Activity size={14} /> LIVE</span>
         </div>
@@ -45,16 +45,11 @@ export default function ShowcaseCard({ visible }) {
         </div>
 
         <div className="showcase-stats">
-          <div><strong>{visible ? <CountUp end={23} duration={1200} /> : 23}</strong><span>工具</span></div>
+          <div><strong>{visible ? <CountUp end={27} duration={1200} /> : 27}</strong><span>工具</span></div>
           <div><strong>{visible ? <CountUp end={7} duration={1000} /> : 7}</strong><span>分类</span></div>
           <div><strong>{visible ? <CountUp end={100} suffix="%" duration={1400} /> : '100%'}</strong><span>本地</span></div>
         </div>
 
-        <div className="showcase-card__chips">
-          <span><ScanText size={13} /> OCR</span>
-          <span><ShieldCheck size={13} /> 隐私保护</span>
-          <span><Activity size={13} /> 后台任务</span>
-        </div>
       </div>
     </div>
   );

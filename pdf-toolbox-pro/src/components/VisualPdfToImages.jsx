@@ -1,5 +1,8 @@
+import { ArrowLeft } from 'lucide-react';
+import { ToolIcon } from '../data/icons';
 import { useState } from "react";
 import { useToolBase } from "../hooks/useToolBase";
+import UploadPrompt from './UploadPrompt';
 
 export function VisualPdfToImages({ onBack }) {
   const [format, setFormat] = useState("png");
@@ -15,26 +18,29 @@ export function VisualPdfToImages({ onBack }) {
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
       <div style={{ display:"flex",alignItems:"center",gap:14,padding:"14px 28px",borderBottom:"1px solid var(--glass-border)",background:"var(--glass-bg)",backdropFilter:"saturate(180%) blur(24px)",WebkitBackdropFilter:"saturate(180%) blur(24px)" }}>
-        <button onClick={onBack} style={{ border:"none",background:"none",cursor:"pointer",fontSize:18,color:"var(--ink-40)",padding:4 }}>&larr;</button>
-        <span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)" }}>🖼 PDF 转图片</span>
+        <button className="icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={18} /></button>
+        <span className="workspace-topbar__icon"><ToolIcon id="pdfToImages" size={22} strokeWidth="1.8" /></span><span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)",marginLeft:12 }}>PDF 转图片</span>
         <select value={format} onChange={e=>setFormat(e.target.value)} style={{ padding:"6px 10px",border:"1px solid var(--hairline)",borderRadius:7,fontFamily:"var(--font-text)",fontSize:12,color:"var(--ink)" }}>
           <option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option>
         </select>
         <span style={{ fontSize:12,color:"var(--ink-40)" }}>DPI:</span>
         <input type="number" value={dpi} onChange={e=>setDpi(Number(e.target.value))} min={72} max={300} style={{ width:60,padding:"6px 8px",border:"1px solid var(--hairline)",borderRadius:7,fontFamily:"var(--font-text)",fontSize:12 }} />
         <div style={{ flex:1 }} />
-        <button onClick={doConvert} disabled={!file||processing} style={{ padding:"8px 20px",border:"none",borderRadius:8,fontFamily:"var(--font-text)",fontSize:13,fontWeight:500,cursor:file?"pointer":"default",background:file?"linear-gradient(135deg, var(--green), #34d399)":"var(--hairline)",color:"#fff",boxShadow:file?"0 2px 8px rgba(48,177,88,0.25)":"none" }}>
+        <button onClick={doConvert} disabled={!file||processing} style={{ padding:"8px 20px",border:"none",borderRadius:8,fontFamily:"var(--font-text)",fontSize:13,fontWeight:500,cursor:file?"pointer":"default",background:file?"linear-gradient(135deg, var(--blue-strong), var(--blue-focus))":"var(--hairline)",color:"#fff",boxShadow:file?"0 2px 8px rgba(23,105,224,0.25)":"none" }}>
           {processing?"转换中…":"导出图片"}
         </button>
       </div>
       <div style={{ flex:1,overflow:"auto",padding:"24px" }}>
         <div style={{ maxWidth:960,margin:"0 auto" }}>
           {!file ? (
-            <div {...getRootProps({})} style={{ border:"2px dashed",borderColor:isDragActive?"var(--blue)":"var(--hairline)",borderRadius:14,padding:"40px",textAlign:"center",cursor:"pointer",background:isDragActive?"var(--blue-light)":"var(--parchment)" }}>
-              <input {...getInputProps()} />
-              <div style={{ fontSize:36,marginBottom:8 }}>📄</div>
-              <div style={{ fontFamily:"var(--font-text)",fontSize:14,fontWeight:500,color:"var(--ink)" }}>拖入 PDF 预览页码</div>
-            </div>
+            <UploadPrompt
+              getRootProps={getRootProps}
+              getInputProps={getInputProps}
+              isDragActive={isDragActive}
+              title="拖入 PDF 转换为图片"
+              subtitle="载入后可先预览页面，文件仅在本机处理"
+              buttonLabel="选择 PDF"
+            />
           ) : loading ? <div style={{ textAlign:"center",padding:40,color:"var(--ink-40)" }}>加载中…</div> : (
             <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))",gap:10 }}>
               {pages.map((p,i) => (

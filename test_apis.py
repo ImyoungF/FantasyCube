@@ -1,4 +1,7 @@
-﻿import requests, sys, io
+﻿import io
+import sys
+
+import requests
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 
 base = "http://localhost:8080"

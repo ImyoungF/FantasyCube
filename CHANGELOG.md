@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1] — 2026-06-21
+
+### Security and reliability
+- Removed automatic Cloudflare Tunnel startup and switched Windows scripts to PID-scoped process management.
+- Added request IDs, sanitized error responses, API bearer authentication, origin checks, upload validation, and workload limits.
+- Rebuilt the Docker and deployment paths, restored the production frontend build, and added reproducible Python dependency locks.
+- Added security regression tests and cross-platform source packaging.
+
 ## [1.0.0] — 2026-06-16
 
 ### 首次开源发布

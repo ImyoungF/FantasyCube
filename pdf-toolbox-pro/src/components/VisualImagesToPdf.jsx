@@ -1,3 +1,5 @@
+import { ArrowLeft } from 'lucide-react';
+import { ToolIcon } from '../data/icons';
 import { useState, useCallback, useRef } from "react";
 import { useDropzone } from "react-dropzone";
 import { downloadBlob } from "../utils/downloadBlob";
@@ -34,8 +36,8 @@ export function VisualImagesToPdf({ onBack }) {
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
       <div style={{ display:"flex",alignItems:"center",gap:14,padding:"14px 28px",borderBottom:"1px solid var(--glass-border)",background:"var(--glass-bg)",backdropFilter:"saturate(180%) blur(24px)",WebkitBackdropFilter:"saturate(180%) blur(24px)" }}>
-        <button onClick={onBack} style={{ border:"none",background:"none",cursor:"pointer",fontSize:18,color:"var(--ink-40)",padding:4 }}>&larr;</button>
-        <span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)" }}>📸 图片转 PDF</span>
+        <button className="icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={18} /></button>
+        <span className="workspace-topbar__icon"><ToolIcon id="imagesToPdf" size={22} strokeWidth="1.8" /></span><span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)",marginLeft:12 }}>图片转 PDF</span>
         <span style={{ fontSize:12,color:"var(--ink-40)" }}>{images.length} 张</span>
         <div style={{ flex:1 }} />
         <button onClick={doConvert} disabled={!images.length||processing} style={{ padding:"8px 20px",border:"none",borderRadius:8,fontFamily:"var(--font-text)",fontSize:13,fontWeight:500,cursor:images.length?"pointer":"default",background:images.length?"linear-gradient(135deg, var(--blue), #2d8cf0)":"var(--hairline)",color:"#fff",boxShadow:images.length?"0 2px 8px rgba(0,102,204,0.25)":"none" }}>

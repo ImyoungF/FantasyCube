@@ -32,7 +32,7 @@ export function VisualSplit({ onBack }) {
 
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
-      <TopBar onBack={onBack} title="✂️ 拆分 PDF" subtitle={"在 "+splitPoints.size+" 处拆分"} action={doSplit} actionLabel={processing?"处理中…":"确认拆分"} hasFile={!!file&&splitPoints.size>0} />
+      <TopBar onBack={onBack} iconId="split" title="拆分 PDF" subtitle={"在 "+splitPoints.size+" 处拆分"} action={doSplit} actionLabel={processing?"处理中…":"确认拆分"} hasFile={!!file&&splitPoints.size>0} />
       <Body dropProps={getRootProps({})} input={<input {...getInputProps()} />} isDragActive={isDragActive} file={file} loading={loading} error={error}>
         {pages.length > 0 && (
           <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))",gap:10 }}>
@@ -40,12 +40,12 @@ export function VisualSplit({ onBack }) {
               <div key={i} style={{ position:"relative",display:"flex",flexDirection:"column",gap:4 }}>
                 <div onClick={() => toggleSplit(i)} style={{
                   cursor: i===pages.length-1?"default":"pointer",padding:4,borderRadius:10,
-                  border:"2px solid",borderColor:splitPoints.has(i)?"var(--orange)":"var(--hairline)",
-                  background:splitPoints.has(i)?"#fff7ed":"#fff",opacity:splitPoints.has(i)?0.9:1,transition:"all 0.2s",
+                  border:"2px solid",borderColor:splitPoints.has(i)?"var(--blue)":"var(--hairline)",
+                  background:splitPoints.has(i)?"var(--blue-light)":"#fff",opacity:splitPoints.has(i)?0.9:1,transition:"all 0.2s",
                 }}>
                   <img src={"data:image/png;base64,"+p.data} alt={"Page "+p.page} style={{ width:"100%",display:"block",borderRadius:6 }} />
                 </div>
-                <div style={{ textAlign:"center",fontSize:11,fontWeight:splitPoints.has(i)?700:400,color:splitPoints.has(i)?"var(--orange)":"var(--ink-40)" }}>
+                <div style={{ textAlign:"center",fontSize:11,fontWeight:splitPoints.has(i)?700:400,color:splitPoints.has(i)?"var(--blue)":"var(--ink-40)" }}>
                   {splitPoints.has(i) ? "在此分割" : "第 "+p.page+" 页"}
                 </div>
               </div>
@@ -87,7 +87,7 @@ export function VisualWatermark({ onBack }) {
 
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
-      <TopBar onBack={onBack} title="💧 添加水印" subtitle="可视化预览水印位置" action={doWatermark} actionLabel={processing?"处理中…":"确认添加"} hasFile={!!file} />
+      <TopBar onBack={onBack} iconId="watermark" title="添加水印" subtitle="可视化预览水印位置" action={doWatermark} actionLabel={processing?"处理中…":"确认添加"} hasFile={!!file} />
       <Body dropProps={getRootProps({})} input={<input {...getInputProps()} />} isDragActive={isDragActive} file={file} loading={loading} error={error}>
         {pages.length > 0 && (
           <div style={{ display:"flex",flexDirection:"column",gap:20 }}>

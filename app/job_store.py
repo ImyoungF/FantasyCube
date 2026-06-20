@@ -207,7 +207,7 @@ def update_job(job_id: str, **fields: Any) -> None:
     columns = ", ".join(f"{key}=?" for key in payload)
     values = list(payload.values()) + [job_id]
     with _connect() as conn:
-        conn.execute(f"UPDATE jobs SET {columns} WHERE id=?", values)
+        conn.execute(f"UPDATE jobs SET {columns} WHERE id=?", values)  # nosec B608
 
 
 def _validate_pdf_header(path: Path) -> None:
@@ -285,7 +285,6 @@ def create_multi_job(file_storages, operation: str, params: dict[str, Any]) -> d
     manifest = []
     try:
         for index, storage in enumerate(files):
-            name = secure_filename(storage.filename or f"input-{index + 1}.pdf") or f"input-{index + 1}.pdf"
             path = inputs_dir / f"{index:04d}.pdf"
             original = _save_upload(storage, path, require_pdf=True)
             manifest.append({"name": original, "path": str(path)})

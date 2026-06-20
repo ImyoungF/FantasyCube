@@ -1,3 +1,4 @@
+import { ToolIcon } from '../data/icons';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { ArrowDown, ArrowLeft, ArrowUp, FileStack, GripVertical, Plus, Settings2, Sparkles, Trash2, UploadCloud, Workflow } from 'lucide-react';
@@ -7,12 +8,12 @@ import JobStatusPanel from './JobStatusPanel';
 import FeatureGuide, { GuideBanner, GuideButton } from './FeatureGuide';
 
 const STEP_LIBRARY = [
-  { type: 'rotate', name: '旋转页面', desc: '批量旋转全部或指定页面', icon: '↻', defaults: { angle: 90, pages: 'all' } },
-  { type: 'remove_blanks', name: '删除空白页', desc: '保留文字、图片与矢量内容页', icon: '◫', defaults: {} },
-  { type: 'watermark', name: '添加水印', desc: '叠加文字水印', icon: '◇', defaults: { text: '机密文件', fontSize: 42, opacity: 0.22, color: '#64748b' } },
-  { type: 'page_numbers', name: '添加页码', desc: '自动连续编号', icon: '#', defaults: { start: 1, fontSize: 11, position: 'bottom' } },
-  { type: 'privacy_clean', name: '隐私清理', desc: '移除元数据、批注与脚本', icon: '⌁', defaults: { metadata: true, annotations: true, forms: true, attachments: true, javascript: true, layers: true } },
-  { type: 'compress', name: '智能压缩', desc: '质量守门后自动选择最小结果', icon: '⇣', defaults: { profile: 'smart', qualityFloor: 99.0 } },
+  { type: 'rotate', name: '旋转页面', desc: '批量旋转全部或指定页面', iconId: 'rotate', defaults: { angle: 90, pages: 'all' } },
+  { type: 'remove_blanks', name: '删除空白页', desc: '保留文字、图片与矢量内容页', iconId: 'removeBlanks', defaults: {} },
+  { type: 'watermark', name: '添加水印', desc: '叠加文字水印', iconId: 'watermark', defaults: { text: '机密文件', fontSize: 42, opacity: 0.22, color: '#64748b' } },
+  { type: 'page_numbers', name: '添加页码', desc: '自动连续编号', iconId: 'addPageNumbers', defaults: { start: 1, fontSize: 11, position: 'bottom' } },
+  { type: 'privacy_clean', name: '隐私清理', desc: '移除元数据、批注与脚本', iconId: 'privacyClean', defaults: { metadata: true, annotations: true, forms: true, attachments: true, javascript: true, layers: true } },
+  { type: 'compress', name: '智能压缩', desc: '质量守门后自动选择最小结果', iconId: 'compress', defaults: { profile: 'smart', qualityFloor: 99.0 } },
 ];
 
 function StepFields({ step, onChange }) {
@@ -43,7 +44,7 @@ export default function VisualBatchWorkflow({ onBack, onOpenTasks }) {
     type: definition.type,
     name: definition.name,
     desc: definition.desc,
-    icon: definition.icon,
+    iconId: definition.iconId,
     params: { ...definition.defaults },
   });
   const addStep = definition => {
@@ -73,7 +74,7 @@ export default function VisualBatchWorkflow({ onBack, onOpenTasks }) {
 
   return <div className="visual-suite visual-workflow">
     <header className="workspace-topbar">
-      <button className="icon-button" onClick={onBack}><ArrowLeft size={18} /></button><span className="workspace-topbar__icon"><Workflow size={21} /></span>
+      <button className="icon-button" onClick={onBack}><ArrowLeft size={18} /></button><span className="workspace-topbar__icon"><ToolIcon id="batchWorkflow" size={22} strokeWidth="1.8" /></span>
       <div className="workspace-topbar__copy"><strong>批量工作流</strong><small>一条步骤链，同时处理多个 PDF</small></div>
       <span className="suite-counter"><FileStack size={14} /> {files.length} 个文件 · {steps.length} 个步骤</span>
       <GuideButton onClick={() => setGuideOpen(true)} />
@@ -83,19 +84,19 @@ export default function VisualBatchWorkflow({ onBack, onOpenTasks }) {
     <div className="visual-suite__body three-pane">
       <aside className="suite-panel workflow-library">
         <div className="suite-panel__heading"><span><Plus size={15} /> 添加步骤</span><small>点击加入流水线</small></div>
-        <div className="workflow-library__list">{STEP_LIBRARY.map(item => <button key={item.type} onClick={() => addStep(item)}><i>{item.icon}</i><span><strong>{item.name}</strong><small>{item.desc}</small></span><Plus size={14} /></button>)}</div>
+        <div className="workflow-library__list">{STEP_LIBRARY.map(item => <button key={item.type} onClick={() => addStep(item)}><ToolIcon id={item.iconId || item.type} size={18} color="currentColor" /><span><strong>{item.name}</strong><small>{item.desc}</small></span><Plus size={14} /></button>)}</div>
         <div {...getRootProps()} className={`mini-dropzone ${isDragActive ? 'is-active' : ''}`}><input {...getInputProps()} /><UploadCloud size={20} /><strong>{isDragActive ? '松开添加 PDF' : '添加待处理 PDF'}</strong><small>支持多选与继续追加</small></div>
         {files.length > 0 && <div className="workflow-files"><header><span>{files.length} 个输入</span><button onClick={() => setFiles([])}>清空</button></header>{files.map((file,index) => <div key={`${file.name}-${index}`}><FileStack size={14} /><span><strong>{file.name}</strong><small>{fmtSize(file.size)}</small></span><button onClick={() => setFiles(current => current.filter((_,i) => i !== index))}><Trash2 size={13} /></button></div>)}<footer>合计 {fmtSize(totalSize)}</footer></div>}
       </aside>
       <main className="workflow-canvas">
         <div className="workflow-canvas__head"><div><span className="section-eyebrow">PIPELINE</span><h2>处理步骤</h2></div><span>从上到下执行</span></div>
-        {!steps.length ? <div className="workflow-empty"><Workflow size={34} /><h3>搭建你的第一条工作流</h3><p>从左侧加入步骤，再上传一个或多个 PDF。</p><button className="fc-button fc-button--quiet workflow-example" onClick={loadExample}><Sparkles size={14} />载入推荐示例</button><small>隐私清理 → 添加页码 → 智能压缩</small></div> : <div className="workflow-chain">{steps.map((step,index) => <article key={step.id} draggable onDragStart={() => { dragIndex.current = index; }} onDragOver={e => e.preventDefault()} onDrop={() => move(dragIndex.current, index)} className={selected === index ? 'is-selected' : ''} onClick={() => setSelected(index)}><span className="workflow-chain__connector" /><button className="workflow-grip"><GripVertical size={16} /></button><em>{index + 1}</em><i>{step.icon}</i><div><strong>{step.name}</strong><small>{step.desc}</small></div><div className="workflow-chain__actions"><button onClick={e => { e.stopPropagation(); move(index,index-1); }}><ArrowUp size={13} /></button><button onClick={e => { e.stopPropagation(); move(index,index+1); }}><ArrowDown size={13} /></button><button onClick={e => { e.stopPropagation(); setSteps(current => current.filter((_,i) => i !== index)); setSelected(-1); }}><Trash2 size={13} /></button></div></article>)}</div>}
+        {!steps.length ? <div className="workflow-empty"><Workflow size={34} /><h3>搭建你的第一条工作流</h3><p>从左侧加入步骤，再上传一个或多个 PDF。</p><button className="fc-button fc-button--quiet workflow-example" onClick={loadExample}><Sparkles size={14} />载入推荐示例</button><small>隐私清理 → 添加页码 → 智能压缩</small></div> : <div className="workflow-chain">{steps.map((step,index) => <article key={step.id} draggable onDragStart={() => { dragIndex.current = index; }} onDragOver={e => e.preventDefault()} onDrop={() => move(dragIndex.current, index)} className={selected === index ? 'is-selected' : ''} onClick={() => setSelected(index)}><span className="workflow-chain__connector" /><button className="workflow-grip"><GripVertical size={16} /></button><em>{index + 1}</em><ToolIcon id={step.iconId || step.type} size={18} color="currentColor" /><div><strong>{step.name}</strong><small>{step.desc}</small></div><div className="workflow-chain__actions"><button onClick={e => { e.stopPropagation(); move(index,index-1); }}><ArrowUp size={13} /></button><button onClick={e => { e.stopPropagation(); move(index,index+1); }}><ArrowDown size={13} /></button><button onClick={e => { e.stopPropagation(); setSteps(current => current.filter((_,i) => i !== index)); setSelected(-1); }}><Trash2 size={13} /></button></div></article>)}</div>}
         {error && <div className="workspace-notice is-error">{error}</div>}
         <JobStatusPanel initialJob={job} onOpenTasks={onOpenTasks} title="批量处理状态" />
       </main>
       <aside className="suite-panel workflow-settings">
         <div className="suite-panel__heading"><span><Settings2 size={15} /> 步骤设置</span><small>{selected >= 0 ? `第 ${selected + 1} 步` : '选择一个步骤'}</small></div>
-        {selected >= 0 && steps[selected] ? <><div className="workflow-settings__title"><i>{steps[selected].icon}</i><div><strong>{steps[selected].name}</strong><small>{steps[selected].desc}</small></div></div><StepFields step={steps[selected]} onChange={next => setSteps(current => current.map((item,index) => index === selected ? next : item))} /></> : <div className="settings-empty"><Settings2 size={28} /><p>点击中间的步骤卡片，在这里调整参数。</p></div>}
+        {selected >= 0 && steps[selected] ? <><div className="workflow-settings__title"><ToolIcon id={steps[selected].iconId || steps[selected].type} size={18} color="currentColor" /><div><strong>{steps[selected].name}</strong><small>{steps[selected].desc}</small></div></div><StepFields step={steps[selected]} onChange={next => setSteps(current => current.map((item,index) => index === selected ? next : item))} /></> : <div className="settings-empty"><Settings2 size={28} /><p>点击中间的步骤卡片，在这里调整参数。</p></div>}
       </aside>
     </div>
     <FeatureGuide type="workflow" open={guideOpen} onClose={() => setGuideOpen(false)} />

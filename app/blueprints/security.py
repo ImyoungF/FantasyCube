@@ -1,23 +1,29 @@
 # -*- coding: utf-8 -*-
-from collections import defaultdict
+"""PDF watermark, encryption, redaction, and metadata routes."""
+from __future__ import annotations
+
 import io
 import json
 import math
+from collections import defaultdict
 
-from flask import Blueprint, request, send_file, jsonify
-from pypdf import PdfReader, PdfWriter
 import fitz
-
-from reportlab.pdfgen import canvas as rl_canvas
+from flask import Blueprint, jsonify, request, send_file
+from pypdf import PdfReader, PdfWriter
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+from reportlab.pdfgen import canvas as rl_canvas
 
-from utils import get_files, send_pdf, hex_to_rgb
+from utils import get_files, hex_to_rgb, internal_error, send_pdf
 
 security_bp = Blueprint("security", __name__)
 
 
-def _bounded_int(name, default, minimum, maximum):
+def _error(message: str, status: int = 400):
+    return jsonify({"error": message}), status
+
+
+def _bounded_int(name: str, default: int, minimum: int, maximum: int) -> int:
     try:
         value = int(request.form.get(name, default))
     except (TypeError, ValueError):
@@ -25,7 +31,7 @@ def _bounded_int(name, default, minimum, maximum):
     return max(minimum, min(value, maximum))
 
 
-def _bounded_float(name, default, minimum, maximum):
+def _bounded_float(name: str, default: float, minimum: float, maximum: float) -> float:
     try:
         value = float(request.form.get(name, default))
     except (TypeError, ValueError):
@@ -35,7 +41,7 @@ def _bounded_float(name, default, minimum, maximum):
     return max(minimum, min(value, maximum))
 
 
-def _watermark_font(text):
+def _watermark_font(text: str) -> str:
     if text.isascii():
         return "Helvetica"
     try:
@@ -45,38 +51,47 @@ def _watermark_font(text):
         return "Helvetica"
 
 
-def _watermark_overlay(width, height, text, font_name, font_size, opacity,
-                       rotation, rgb, width_spacer, height_spacer):
-    buf = io.BytesIO()
-    c = rl_canvas.Canvas(buf, pagesize=(width, height))
-    c.setFillColorRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255)
-    c.setFont(font_name, font_size)
-    if hasattr(c, "setFillAlpha"):
-        c.setFillAlpha(opacity)
-    c.saveState()
-    c.translate(width / 2, height / 2)
-    c.rotate(rotation)
-
-    cols = min(60, int(width / width_spacer) + 4)
+def _watermark_overlay(width, height, text, font_name, font_size, opacity, rotation, rgb, width_spacer, height_spacer):
+    buffer = io.BytesIO()
+    canvas = rl_canvas.Canvas(buffer, pagesize=(width, height))
+    canvas.setFillColorRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255)
+    canvas.setFont(font_name, font_size)
+    if hasattr(canvas, "setFillAlpha"):
+        canvas.setFillAlpha(opacity)
+    canvas.saveState()
+    canvas.translate(width / 2, height / 2)
+    canvas.rotate(rotation)
+    columns = min(60, int(width / width_spacer) + 4)
     rows = min(60, int(height / height_spacer) + 4)
     for row in range(-rows, rows + 1):
-        for col in range(-cols, cols + 1):
-            c.drawCentredString(col * width_spacer, row * height_spacer, text)
-    c.restoreState()
-    c.save()
-    buf.seek(0)
-    return buf
+        for column in range(-columns, columns + 1):
+            canvas.drawCentredString(column * width_spacer, row * height_spacer, text)
+    canvas.restoreState()
+    canvas.save()
+    buffer.seek(0)
+    return buffer
+
+
+def _copy_metadata(reader: PdfReader, writer: PdfWriter) -> None:
+    if not reader.metadata:
+        return
+    metadata = {
+        str(key): str(value)[:4096]
+        for key, value in reader.metadata.items()
+        if key is not None and value is not None
+    }
+    if metadata:
+        writer.add_metadata(metadata)
 
 
 @security_bp.route("/api/v1/security/add-watermark", methods=["POST"])
 def add_watermark():
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
-
-    wm_text = request.form.get("watermarkText", "机密").strip()[:100]
-    if not wm_text:
-        return jsonify({"error": "watermark text is required"}), 400
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    text = request.form.get("watermarkText", "机密").strip()[:100]
+    if not text:
+        return _error("watermark text is required")
     font_size = _bounded_int("fontSize", 40, 6, 200)
     opacity = _bounded_float("opacity", 0.3, 0.05, 1.0)
     rotation = _bounded_float("rotation", 45, -180, 180)
@@ -84,126 +99,132 @@ def add_watermark():
     height_spacer = _bounded_int("heightSpacer", 120, 40, 2000)
     try:
         rgb = hex_to_rgb(request.form.get("customColor", "#ff0000"))
+        reader = PdfReader(files[0].stream)
+        writer = PdfWriter()
+        font_name = _watermark_font(text)
+        cache = {}
+        buffers = []
+        try:
+            for page in reader.pages:
+                width = float(page.mediabox.width)
+                height = float(page.mediabox.height)
+                key = (round(width, 3), round(height, 3))
+                if key not in cache:
+                    overlay_buffer = _watermark_overlay(
+                        width, height, text, font_name, font_size, opacity,
+                        rotation, rgb, width_spacer, height_spacer,
+                    )
+                    buffers.append(overlay_buffer)
+                    cache[key] = PdfReader(overlay_buffer).pages[0]
+                writer.add_page(page)
+                writer.pages[-1].merge_page(cache[key])
+            return send_pdf(writer, "watermarked.pdf")
+        finally:
+            for buffer in buffers:
+                buffer.close()
+    except ValueError as exc:
+        return _error(str(exc))
     except Exception:
-        return jsonify({"error": "invalid color"}), 400
-
-    reader = PdfReader(files[0].stream)
-    writer = PdfWriter()
-    font_name = _watermark_font(wm_text)
-    overlay_cache = {}
-
-    for page in reader.pages:
-        width = float(page.mediabox.width)
-        height = float(page.mediabox.height)
-        key = (round(width, 3), round(height, 3))
-        if key not in overlay_cache:
-            overlay_buf = _watermark_overlay(
-                width, height, wm_text, font_name, font_size, opacity,
-                rotation, rgb, width_spacer, height_spacer,
-            )
-            overlay_cache[key] = PdfReader(overlay_buf).pages[0]
-        writer.add_page(page)
-        writer.pages[-1].merge_page(overlay_cache[key])
-    return send_pdf(writer, "watermarked.pdf")
+        return internal_error("unable to add watermark")
 
 
 @security_bp.route("/api/v1/security/add-password", methods=["POST"])
 def add_password():
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
-    pw = request.form.get("password", "")
-    if not pw:
-        return jsonify({"error": "password is required"}), 400
-    if len(pw) > 256:
-        return jsonify({"error": "password is too long"}), 400
-
-    reader = PdfReader(files[0].stream)
-    writer = PdfWriter()
-    for page in reader.pages:
-        writer.add_page(page)
-    if reader.metadata:
-        writer.add_metadata(reader.metadata)
-    writer.encrypt(pw, algorithm="AES-256")
-    return send_pdf(writer, "encrypted.pdf")
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    password = request.form.get("password", "")
+    if not password:
+        return _error("password is required")
+    if len(password.encode("utf-8")) > 256:
+        return _error("password is too long")
+    try:
+        reader = PdfReader(files[0].stream)
+        writer = PdfWriter()
+        for page in reader.pages:
+            writer.add_page(page)
+        _copy_metadata(reader, writer)
+        writer.encrypt(password, algorithm="AES-256")
+        return send_pdf(writer, "encrypted.pdf")
+    except Exception:
+        return internal_error("unable to encrypt PDF")
 
 
 @security_bp.route("/api/v1/security/remove-password", methods=["POST"])
 def remove_password():
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
-    pw = request.form.get("password", "")
+    files, error, status = get_files(max_files=1, allow_encrypted=True)
+    if error:
+        return _error(error, status)
+    password = request.form.get("password", "")
+    if len(password.encode("utf-8")) > 256:
+        return _error("password is too long")
     try:
         reader = PdfReader(files[0].stream)
-        if reader.is_encrypted and not reader.decrypt(pw):
-            return jsonify({"error": "incorrect password"}), 400
+        if reader.is_encrypted and not reader.decrypt(password):
+            return _error("incorrect password")
         writer = PdfWriter()
         for page in reader.pages:
             writer.add_page(page)
-        if reader.metadata:
-            writer.add_metadata(reader.metadata)
+        _copy_metadata(reader, writer)
         return send_pdf(writer, "decrypted.pdf")
     except Exception:
-        return jsonify({"error": "unable to decrypt PDF"}), 400
+        return internal_error("unable to decrypt PDF")
 
 
 @security_bp.route("/api/v1/security/redact", methods=["POST"])
 def redact():
-    """Permanently remove text matching comma-separated search terms."""
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
-    terms = [t.strip() for t in request.form.get("redactText", "").split(",") if t.strip()]
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    terms = [term.strip() for term in request.form.get("redactText", "").split(",") if term.strip()]
     if not terms:
-        return jsonify({"error": "no search terms provided"}), 400
-    if len(terms) > 100 or any(len(t) > 200 for t in terms):
-        return jsonify({"error": "too many or overly long search terms"}), 400
-
+        return _error("no search terms provided")
+    if len(terms) > 50 or any(len(term) > 200 for term in terms):
+        return _error("too many or overly long search terms")
     try:
-        doc = fitz.open(stream=files[0].stream.read(), filetype="pdf")
+        document = fitz.open(stream=files[0].stream.read(), filetype="pdf")
         try:
-            for page in doc:
+            for page in document:
+                matches = 0
                 for term in terms:
-                    for area in page.search_for(term):
+                    areas = page.search_for(term)
+                    matches += len(areas)
+                    if matches > 10_000:
+                        raise ValueError("too many redaction matches")
+                    for area in areas:
                         page.add_redact_annot(area, fill=(0, 0, 0))
-                page.apply_redactions()
-            buf = io.BytesIO()
-            doc.save(buf, garbage=4, deflate=True)
+                if matches:
+                    page.apply_redactions()
+            buffer = io.BytesIO()
+            document.save(buffer, garbage=4, deflate=True)
         finally:
-            doc.close()
-        buf.seek(0)
-        return send_file(buf, mimetype="application/pdf", as_attachment=True,
-                         download_name="redacted.pdf")
+            document.close()
+        buffer.seek(0)
+        return send_file(buffer, mimetype="application/pdf", as_attachment=True, download_name="redacted.pdf")
+    except ValueError as exc:
+        return _error(str(exc))
     except Exception:
-        return jsonify({"error": "unable to redact PDF"}), 500
+        return internal_error("unable to redact PDF")
 
 
-def _normalized_rect(item, page):
+def _normalized_rect(item: dict, page) -> fitz.Rect:
     try:
-        x = float(item["x"])
-        y = float(item["y"])
-        w = float(item["w"])
-        h = float(item["h"])
-    except (KeyError, TypeError, ValueError):
+        x, y, width, height = (float(item[key]) for key in ("x", "y", "w", "h"))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("invalid redaction rectangle") from exc
+    if not all(math.isfinite(value) for value in (x, y, width, height)):
         raise ValueError("invalid redaction rectangle")
-    if not all(math.isfinite(v) for v in (x, y, w, h)):
-        raise ValueError("invalid redaction rectangle")
-
-    # New clients send normalized 0..1 coordinates. Legacy clients may send
-    # pixel coordinates together with canvasWidth/canvasHeight.
     if item.get("normalized", False):
-        nx, ny, nw, nh = x, y, w, h
+        nx, ny, nw, nh = x, y, width, height
     else:
         try:
-            canvas_w = float(item["canvasWidth"])
-            canvas_h = float(item["canvasHeight"])
-        except (KeyError, TypeError, ValueError):
-            raise ValueError("redaction coordinates must be normalized")
-        if canvas_w <= 0 or canvas_h <= 0:
+            canvas_width = float(item["canvasWidth"])
+            canvas_height = float(item["canvasHeight"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("redaction coordinates must be normalized") from exc
+        if not all(math.isfinite(value) and value > 0 for value in (canvas_width, canvas_height)):
             raise ValueError("invalid canvas size")
-        nx, ny, nw, nh = x / canvas_w, y / canvas_h, w / canvas_w, h / canvas_h
-
+        nx, ny, nw, nh = x / canvas_width, y / canvas_height, width / canvas_width, height / canvas_height
     if nw <= 0 or nh <= 0:
         raise ValueError("empty redaction rectangle")
     x0 = max(0.0, min(1.0, nx)) * page.rect.width
@@ -217,60 +238,57 @@ def _normalized_rect(item, page):
 
 @security_bp.route("/api/v1/security/redact-area", methods=["POST"])
 def redact_area():
-    """Permanently remove normalized rectangular regions from PDF pages."""
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
     try:
-        redactions_data = json.loads(request.form.get("redactions", "[]"))
+        redactions = json.loads(request.form.get("redactions", "[]"))
     except (TypeError, json.JSONDecodeError):
-        return jsonify({"error": "invalid redactions data"}), 400
-    if not isinstance(redactions_data, list) or not redactions_data:
-        return jsonify({"error": "no redactions provided"}), 400
-    if len(redactions_data) > 1000:
-        return jsonify({"error": "too many redactions"}), 400
-
+        return _error("invalid redactions data")
+    if not isinstance(redactions, list) or not redactions:
+        return _error("no redactions provided")
+    if len(redactions) > 1000 or any(not isinstance(item, dict) for item in redactions):
+        return _error("invalid or excessive redactions")
     try:
-        doc = fitz.open(stream=files[0].stream.read(), filetype="pdf")
+        document = fitz.open(stream=files[0].stream.read(), filetype="pdf")
         try:
-            page_redactions = defaultdict(list)
-            for item in redactions_data:
-                page_num = int(item.get("page", -1))
-                if not 0 <= page_num < len(doc):
+            grouped = defaultdict(list)
+            for item in redactions:
+                page_number = int(item.get("page", -1))
+                if not 0 <= page_number < len(document):
                     raise ValueError("invalid page number")
-                page_redactions[page_num].append(item)
-
-            for page_num, items in page_redactions.items():
-                page = doc[page_num]
+                grouped[page_number].append(item)
+            for page_number, items in grouped.items():
+                page = document[page_number]
                 for item in items:
                     page.add_redact_annot(_normalized_rect(item, page), fill=(0, 0, 0))
                 page.apply_redactions()
-
-            buf = io.BytesIO()
-            doc.save(buf, garbage=4, deflate=True)
+            buffer = io.BytesIO()
+            document.save(buffer, garbage=4, deflate=True)
         finally:
-            doc.close()
-        buf.seek(0)
-        return send_file(buf, mimetype="application/pdf", as_attachment=True,
-                         download_name="redacted.pdf")
+            document.close()
+        buffer.seek(0)
+        return send_file(buffer, mimetype="application/pdf", as_attachment=True, download_name="redacted.pdf")
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return _error(str(exc))
     except Exception:
-        return jsonify({"error": "unable to redact PDF"}), 500
+        return internal_error("unable to redact PDF")
 
 
 @security_bp.route("/api/v1/security/get-info-on-pdf", methods=["POST"])
 def get_info():
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
+    files, error, status = get_files(max_files=1, allow_encrypted=True)
+    if error:
+        return _error(error, status)
     try:
         reader = PdfReader(files[0].stream)
-        info = {"pages": len(reader.pages), "encrypted": reader.is_encrypted, "metadata": {}}
-        if reader.metadata:
-            for key, value in reader.metadata.items():
-                if value is not None:
-                    info["metadata"][str(key)] = str(value)
-        return jsonify(info)
+        payload = {"pages": None, "encrypted": reader.is_encrypted, "metadata": {}}
+        if not reader.is_encrypted:
+            payload["pages"] = len(reader.pages)
+            if reader.metadata:
+                for key, value in reader.metadata.items():
+                    if value is not None:
+                        payload["metadata"][str(key)[:200]] = str(value)[:4096]
+        return jsonify(payload)
     except Exception:
-        return jsonify({"error": "unable to read PDF information"}), 400
+        return internal_error("unable to read PDF information")

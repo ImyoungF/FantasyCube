@@ -21,6 +21,10 @@ os.environ["FANTASYCUBE_JOB_DB"] = str(TEST_STATE / "data" / "jobs.sqlite3")
 os.environ["FANTASYCUBE_MESSAGE_DB"] = str(TEST_STATE / "data" / "messages.sqlite3")
 os.environ["FANTASYCUBE_JOB_ROOT"] = str(TEST_STATE / "jobs")
 os.environ.setdefault("FANTASYCUBE_MAX_CONCURRENT_JOBS", "2")
+os.environ["FANTASYCUBE_HOST"] = "127.0.0.1"
+os.environ.pop("FANTASYCUBE_API_TOKEN", None)
+os.environ.pop("FANTASYCUBE_REQUIRE_AUTH", None)
+os.environ.pop("FANTASYCUBE_TRUST_PROXY", None)
 atexit.register(lambda: shutil.rmtree(TEST_STATE, ignore_errors=True))
 
 if str(APP_DIR) not in sys.path:

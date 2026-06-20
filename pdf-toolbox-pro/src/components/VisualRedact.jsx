@@ -1,7 +1,10 @@
+import { ArrowLeft } from 'lucide-react';
+import { ToolIcon } from '../data/icons';
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useDropzone } from "react-dropzone";
 import { usePagePreview } from "../hooks/usePagePreview";
 import { downloadBlob } from "../utils/downloadBlob";
+import UploadPrompt from "./UploadPrompt";
 
 export function VisualRedact({ onBack }) {
   const { pages, loading, error, file, loadPages, reset } = usePagePreview();
@@ -75,8 +78,8 @@ export function VisualRedact({ onBack }) {
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
       <div style={{ display:"flex",alignItems:"center",gap:14,padding:"14px 28px",borderBottom:"1px solid var(--glass-border)",background:"var(--glass-bg)",backdropFilter:"saturate(180%) blur(24px)",WebkitBackdropFilter:"saturate(180%) blur(24px)" }}>
-        <button onClick={onBack} style={{ border:"none",background:"none",cursor:"pointer",fontSize:18,color:"var(--ink-40)",padding:4 }}>&larr;</button>
-        <span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)" }}>🖍 涂抹修订</span>
+        <button className="icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={18} /></button>
+        <span className="workspace-topbar__icon"><ToolIcon id="redact" size={22} strokeWidth="1.8" /></span><span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)",marginLeft:12 }}>涂抹修订</span>
         <span style={{ fontSize:12,color:"var(--ink-40)" }}>{totalReds} 处涂抹</span>
         <div style={{ flex:1 }} />
         <button onClick={undoLast} disabled={!(redactions[currentPage]?.length)} style={{ padding:"6px 14px",border:"1px solid var(--hairline)",borderRadius:7,background:"var(--canvas)",fontSize:12,cursor:"pointer",fontFamily:"var(--font-text)" }}>撤销</button>
@@ -86,11 +89,15 @@ export function VisualRedact({ onBack }) {
       </div>
       <div style={{ flex:1,overflow:"auto",padding:"24px",display:"flex",flexDirection:"column",alignItems:"center",gap:16 }}>
         {!file ? (
-          <div {...getRootProps({})} style={{ width:"100%",maxWidth:700,border:"2px dashed",borderColor:isDragActive?"var(--blue)":"var(--hairline)",borderRadius:14,padding:"40px",textAlign:"center",cursor:"pointer",background:isDragActive?"var(--blue-light)":"var(--parchment)" }}>
-            <input {...getInputProps()} />
-            <div style={{ fontSize:36,marginBottom:8 }}>📄</div>
-            <div style={{ fontFamily:"var(--font-text)",fontSize:14,fontWeight:500,color:"var(--ink)" }}>拖入 PDF，然后在页面上框选要涂抹的区域</div>
-          </div>
+          <UploadPrompt
+            getRootProps={getRootProps}
+            getInputProps={getInputProps}
+            isDragActive={isDragActive}
+            title="拖入 PDF 开始涂抹修订"
+            subtitle="载入后可在页面上框选需要永久删除的内容"
+            buttonLabel="选择 PDF"
+            className="visual-dropzone"
+          />
         ) : loading ? <div style={{ textAlign:"center",padding:40,color:"var(--ink-40)" }}>加载中…</div> : (
           <>
             <div style={{ display:"flex",gap:4,flexWrap:"wrap",justifyContent:"center" }}>

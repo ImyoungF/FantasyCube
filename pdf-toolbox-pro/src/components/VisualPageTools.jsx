@@ -30,7 +30,7 @@ export function VisualRotate({ onBack }) {
 
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
-      <TopBar onBack={onBack} title="🔄 可视化旋转" subtitle="点击页面旋转 90°" action={doRotate} actionLabel={processing?"处理中…":"确认旋转"} hasFile={!!file} />
+      <TopBar onBack={onBack} iconId="rotate" title="可视化旋转" subtitle="点击页面旋转 90°" action={doRotate} actionLabel={processing?"处理中…":"确认旋转"} hasFile={!!file} />
       <Body dropProps={getRootProps({})} input={<input {...getInputProps()} />} isDragActive={isDragActive} file={file} loading={loading} error={error}>
         {pages.length > 0 && (
           <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(140px, 1fr))",gap:12 }}>
@@ -71,7 +71,7 @@ export function VisualExtract({ onBack }) {
 
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
-      <TopBar onBack={onBack} title="📄 提取页面" subtitle={"已选 "+selected.size+" 页"} action={doExtract} actionLabel={processing?"处理中…":"确认提取"} hasFile={!!file&&selected.size>0} />
+      <TopBar onBack={onBack} iconId="extractPages" title="提取页面" subtitle={"已选 "+selected.size+" 页"} action={doExtract} actionLabel={processing?"处理中…":"确认提取"} hasFile={!!file&&selected.size>0} />
       <Body dropProps={getRootProps({})} input={<input {...getInputProps()} />} isDragActive={isDragActive} file={file} loading={loading} error={error}>
         {pages.length > 0 && (
           <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))",gap:10 }}>
@@ -112,7 +112,7 @@ export function VisualDelete({ onBack }) {
 
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
-      <TopBar onBack={onBack} title="🗑️ 删除页面" subtitle={"标记删除 "+removed.size+" 页"} action={doDelete} actionLabel={processing?"处理中…":"确认删除"} hasFile={!!file&&removed.size>0} />
+      <TopBar onBack={onBack} iconId="removePages" title="删除页面" subtitle={"标记删除 "+removed.size+" 页"} action={doDelete} actionLabel={processing?"处理中…":"确认删除"} hasFile={!!file&&removed.size>0} />
       <Body dropProps={getRootProps({})} input={<input {...getInputProps()} />} isDragActive={isDragActive} file={file} loading={loading} error={error}>
         {pages.length > 0 && (
           <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))",gap:10 }}>

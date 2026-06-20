@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Clock3, LockKeyhole, MousePointer2, Sparkles, WandSparkles } from 'lucide-react';
+import { ArrowRight, Clock3, MousePointer2, WandSparkles } from 'lucide-react';
 import { CATS, TOOLS } from '../data/tools';
 import { CatIcon, ToolIcon } from '../data/icons';
 import ShowcaseCard from './ShowcaseCard';
 
-const CATEGORY_ACCENTS = {
-  页面编辑: '#7c3aed',
-  水印标记: '#f59e0b',
-  安全保护: '#ef4444',
-  格式转换: '#10b981',
-  压缩修复: '#06b6d4',
-  提取分析: '#3b82f6',
-  效率工具: '#84cc16',
-};
+const THEME_ACCENT = 'var(--blue)';
 
 const BACKGROUND_PARTICLES = [
   { x: '8%', y: '18%', size: '4px', duration: '17s', delay: '-3s', drift: '34px' },
@@ -51,7 +43,7 @@ function ToolCard({ tool, onClick, order = 0 }) {
   return (
     <button
       className="tool-card"
-      style={{ '--tool-accent': CATEGORY_ACCENTS[tool.cat] || 'var(--blue)', '--card-order': order }}
+      style={{ '--tool-accent': THEME_ACCENT, '--card-order': order }}
       onClick={onClick}
       onPointerMove={onPointerMove}
       onPointerLeave={resetTilt}
@@ -63,7 +55,6 @@ function ToolCard({ tool, onClick, order = 0 }) {
       </span>
       <span className="tool-card__copy">
         <strong>{tool.name}</strong>
-        <small>{tool.desc}</small>
       </span>
       <span className="tool-card__arrow"><ArrowRight size={16} /></span>
       {tool.async && <span className="tool-card__badge">后台任务</span>}
@@ -145,12 +136,11 @@ export default function HomeScreen({ tools, recentTools = [], onSelect }) {
 
         <div className="home-hero__content">
           <div className="home-hero__copy">
-            <div className="home-kicker"><Sparkles size={14} /> FantasyCube 1.0.0 · Complete Edition</div>
             <h1>
-              PDF 工作流，<br />
-              <span>从复杂变得轻盈。</span>
+              伏案理文，<br />
+              <span>离线无忧</span>
             </h1>
-            <p>编辑、转换、OCR、修复与自动化流水线，全部在本机完成。更快的反馈，更清晰的操作，更安心的数据边界。</p>
+            <p>更多功能正在逐步上线，敬请期待</p>
 
             <div className="home-hero__actions">
               <button className="fc-button fc-button--primary fc-button--large" onClick={scrollToTools}>
@@ -161,11 +151,6 @@ export default function HomeScreen({ tools, recentTools = [], onSelect }) {
               </button>
             </div>
 
-            <div className="home-trust-row">
-              <span><LockKeyhole size={14} /> 100% 本地处理</span>
-              <span><Sparkles size={14} /> 27 个专业工具</span>
-              <span><Clock3 size={14} /> 支持后台任务</span>
-            </div>
           </div>
           <ShowcaseCard visible={ready} />
         </div>
@@ -176,7 +161,6 @@ export default function HomeScreen({ tools, recentTools = [], onSelect }) {
           <div>
             <span className="section-eyebrow">TOOL LIBRARY</span>
             <h2>选择一个能力，立即开始</h2>
-            <p>按场景组织的 PDF 工具集，也可以使用左侧搜索快速定位。</p>
           </div>
           <div className="category-pills" aria-label="工具分类">
             {CATS.map(category => grouped[category.id]?.length ? (
@@ -205,7 +189,7 @@ export default function HomeScreen({ tools, recentTools = [], onSelect }) {
               id={`category-${category.id}`}
               className="tool-section"
               key={category.id}
-              style={{ '--section-accent': CATEGORY_ACCENTS[category.id], '--section-order': categoryIndex }}
+              style={{ '--section-accent': THEME_ACCENT, '--section-order': categoryIndex }}
             >
               <div className="tool-section__head">
                 <span className="tool-section__icon"><CatIcon cat={category.id} size={18} /></span>

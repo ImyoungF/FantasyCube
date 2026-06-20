@@ -1,5 +1,8 @@
+import { ArrowLeft } from 'lucide-react';
+import { ToolIcon } from '../data/icons';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useDropzone } from 'react-dropzone';
+import UploadPrompt from './UploadPrompt';
 
 export default function VisualCrop({ onBack }) {
   const [file, setFile] = useState(null);
@@ -200,14 +203,6 @@ export default function VisualCrop({ onBack }) {
     ? (crop.w / crop.h).toFixed(2) : '-';
 
   const styles = {
-    dropzone: {
-      border: '2px dashed',
-      borderColor: isDragActive ? 'var(--blue)' : 'var(--hairline)',
-      borderRadius: 14, padding: '40px 24px', textAlign: 'center',
-      cursor: 'pointer', transition: 'all 0.25s var(--ease-smooth)',
-      background: isDragActive ? 'var(--blue-light)' : 'var(--parchment)',
-      marginBottom: 16,
-    },
     btn: {
       padding: '8px 20px', border: 'none', borderRadius: 8,
       fontFamily: 'var(--font-text)', fontSize: 13, fontWeight: 500,
@@ -233,12 +228,8 @@ export default function VisualCrop({ onBack }) {
         backdropFilter: 'saturate(180%) blur(24px)',
         WebkitBackdropFilter: 'saturate(180%) blur(24px)',
       }}>
-        <button onClick={onBack} style={{
-          border: 'none', background: 'none', cursor: 'pointer', fontSize: 18,
-          color: 'var(--ink-40)', padding: 4,
-        }}>&larr;</button>
-        <span style={{ fontFamily: 'var(--font-text)', fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>
-          ✂ 可视化裁剪
+        <button className="icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={18} /></button>
+        <span className="workspace-topbar__icon"><ToolIcon id="crop" size={22} strokeWidth="1.8" /></span><span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)",marginLeft:12 }}>可视化裁剪
         </span>
         <div style={{ flex: 1 }} />
         <span style={{ fontSize: 11, color: 'var(--ink-40)', fontFamily: 'var(--font-text)' }}>
@@ -250,16 +241,14 @@ export default function VisualCrop({ onBack }) {
       <div style={{ flex: 1, overflow: 'auto', padding: '24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
         <div ref={containerRef} style={{ width: '100%', maxWidth: 800 }}>
           {!file ? (
-            <div {...getRootProps()} style={styles.dropzone}>
-              <input {...getInputProps()} />
-              <div style={{ fontSize: 40, marginBottom: 8 }}>📄</div>
-              <div style={{ fontFamily: 'var(--font-text)', fontSize: 14, fontWeight: 500, color: 'var(--ink)' }}>
-                拖入 PDF 或点击上传
-              </div>
-              <div style={{ fontFamily: 'var(--font-text)', fontSize: 12, color: 'var(--ink-40)', marginTop: 4 }}>
-                将显示首页供可视化裁剪
-              </div>
-            </div>
+            <UploadPrompt
+              getRootProps={getRootProps}
+              getInputProps={getInputProps}
+              isDragActive={isDragActive}
+              title="拖入 PDF 开始裁剪"
+              subtitle="载入后可直接框选页面区域，文件仅在本机处理"
+              buttonLabel="选择 PDF"
+            />
           ) : loading && !preview ? (
             <div style={{ textAlign: 'center', padding: 40, color: 'var(--ink-40)' }}>加载中…</div>
           ) : preview ? (

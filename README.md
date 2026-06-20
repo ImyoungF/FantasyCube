@@ -1,6 +1,6 @@
 # FantasyCube · 本地 PDF 工作台
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com/ImyoungF/FantasyCube/releases)
+[![Version](https://img.shields.io/badge/version-1.0.1-blue)](https://github.com/ImyoungF/FantasyCube/releases)
 [![Python](https://img.shields.io/badge/python-3.10+-blue?logo=python)](https://python.org)
 [![React](https://img.shields.io/badge/react-19-61dafb?logo=react)](https://react.dev)
 [![Flask](https://img.shields.io/badge/flask-3.x-black?logo=flask)](https://flask.palletsprojects.com/)

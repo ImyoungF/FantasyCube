@@ -1,82 +1,150 @@
 # -*- coding: utf-8 -*-
-# !/usr/bin/env python
-"""FantasyCube PDF Toolbox Backend - v1.0.0"""
-import os, sys
+"""FantasyCube PDF Toolbox backend."""
+from __future__ import annotations
 
-from flask import Flask, request, jsonify
+import ipaddress
+import logging
+import os
+
+from flask import Flask, request
 from flask_cors import CORS
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-from utils import (
-    TMP, _tess_found, pytesseract, register_error_handlers,
-    rate_limit_middleware, security_headers_middleware, MAX_TOTAL_UPLOAD_SIZE,
-)
-from blueprints.general import general_bp
-from blueprints.security import security_bp
 from blueprints.convert import convert_bp
-from blueprints.misc import misc_bp
-from blueprints.system import system_bp
+from blueprints.general import general_bp
 from blueprints.jobs import jobs_bp
+from blueprints.misc import misc_bp
+from blueprints.security import security_bp
+from blueprints.system import system_bp
+from utils import (
+    MAX_FILES,
+    MAX_TOTAL_UPLOAD_SIZE,
+    access_control_middleware,
+    rate_limit_middleware,
+    register_error_handlers,
+    request_id_middleware,
+    security_headers_middleware,
+)
+
+logging.basicConfig(
+    level=os.environ.get("FANTASYCUBE_LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+LOGGER = logging.getLogger("fantasycube.server")
+
+
+def _truthy(name: str, default: str = "0") -> bool:
+    return os.environ.get(name, default).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _is_loopback_host(host: str) -> bool:
+    value = (host or "").strip().lower()
+    if value in {"localhost", "127.0.0.1", "::1"}:
+        return True
+    try:
+        return ipaddress.ip_address(value).is_loopback
+    except ValueError:
+        return False
+
+
+MODE = os.environ.get("FANTASYCUBE_MODE", "server").strip().lower()
+BIND_HOST = "127.0.0.1" if MODE == "desktop" else os.environ.get("FANTASYCUBE_HOST", "127.0.0.1").strip()
+REQUIRE_AUTH = _truthy("FANTASYCUBE_REQUIRE_AUTH")
+API_TOKEN = os.environ.get("FANTASYCUBE_API_TOKEN", "")
+if API_TOKEN and len(API_TOKEN) < 24:
+    raise RuntimeError("FANTASYCUBE_API_TOKEN must contain at least 24 characters")
+if REQUIRE_AUTH and len(API_TOKEN) < 24:
+    raise RuntimeError("FANTASYCUBE_REQUIRE_AUTH requires FANTASYCUBE_API_TOKEN with at least 24 characters")
+AUTH_ENABLED = REQUIRE_AUTH or bool(API_TOKEN)
+if not _is_loopback_host(BIND_HOST) and len(API_TOKEN) < 24:
+    raise RuntimeError("Non-loopback binding requires FANTASYCUBE_API_TOKEN with at least 24 characters")
+
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = MAX_TOTAL_UPLOAD_SIZE
+app.config.update(
+    MAX_CONTENT_LENGTH=MAX_TOTAL_UPLOAD_SIZE,
+    MAX_FORM_MEMORY_SIZE=min(MAX_TOTAL_UPLOAD_SIZE, 16 * 1024 * 1024),
+    MAX_FORM_PARTS=max(100, MAX_FILES * 4),
+    JSON_SORT_KEYS=False,
+)
 
-# ---- CORS Configuration ----
-# Restrict origins in production via FANTASYCUBE_ORIGINS env var
-# Comma-separated list: "https://yourdomain.com,http://localhost:5173"
-cors_origins = os.environ.get("FANTASYCUBE_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173")
-if cors_origins == "*":
-    CORS(app)
+if _truthy("FANTASYCUBE_TRUST_PROXY"):
+    # Enable only behind exactly one trusted reverse proxy.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+
+cors_setting = os.environ.get(
+    "FANTASYCUBE_ORIGINS",
+    "http://127.0.0.1:5173,http://localhost:5173",
+)
+if cors_setting.strip() == "*":
+    LOGGER.warning("Ignoring wildcard CORS; configure explicit trusted origins instead")
+    origins = ["http://127.0.0.1:5173", "http://localhost:5173"]
 else:
-    origins_list = [o.strip() for o in cors_origins.split(",") if o.strip()]
-    CORS(app, origins=origins_list)
+    origins = [value.strip() for value in cors_setting.split(",") if value.strip()]
+CORS(
+    app,
+    origins=origins,
+    methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-FantasyCube-Token"],
+    expose_headers=[
+        "Content-Disposition",
+        "X-Compression-Savings",
+        "X-Visual-Quality",
+        "X-Compression-Engine",
+        "X-Removed-Blank-Pages",
+        "X-Request-Id",
+    ],
+    max_age=600,
+)
 
-# ---- Security Middleware ----
+request_id_middleware(app)
+access_control_middleware(app)
 security_headers_middleware(app)
 _rate_limiter = rate_limit_middleware()
 
+
 @app.before_request
 def check_rate_limit():
-    """Apply rate limiting before every request (skip health checks and tests)."""
-    if app.config.get("TESTING") or os.environ.get("FANTASYCUBE_DISABLE_RATE_LIMIT") == "1":
+    if app.config.get("TESTING") or _truthy("FANTASYCUBE_DISABLE_RATE_LIMIT"):
         return None
-    if request.path == "/api/v1/health" or request.path == "/health":
+    if request.path in {"/api/v1/health", "/health"}:
         return None
-    result = _rate_limiter()
-    if result is not None:
-        return result
+    return _rate_limiter()
 
-# Register blueprints
-app.register_blueprint(general_bp)
-app.register_blueprint(security_bp)
-app.register_blueprint(convert_bp)
-app.register_blueprint(misc_bp)
-app.register_blueprint(system_bp)
-app.register_blueprint(jobs_bp)
 
-# Ensure tmp directory
-TMP.mkdir(parents=True, exist_ok=True)
+for blueprint in (general_bp, security_bp, convert_bp, misc_bp, system_bp, jobs_bp):
+    app.register_blueprint(blueprint)
+
 register_error_handlers(app)
 
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 8082))
-    mode = os.environ.get("FANTASYCUBE_MODE", "server")
 
-    if mode == "desktop":
-        import threading, webview
-        def start_flask():
-            app.run(host="127.0.0.1", port=port, debug=False)
-        t = threading.Thread(target=start_flask, daemon=True)
-        t.start()
+if __name__ == "__main__":
+    try:
+        port = int(os.environ.get("PORT", "8082"))
+    except ValueError as exc:
+        raise SystemExit("PORT must be an integer") from exc
+    if not 1 <= port <= 65535:
+        raise SystemExit("PORT must be between 1 and 65535")
+
+    if MODE == "desktop":
+        import threading
+        import webview
+
+        def start_flask() -> None:
+            app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False)
+
+        threading.Thread(target=start_flask, daemon=True, name="fantasycube-desktop-server").start()
         webview.create_window(
             "FantasyCube - PDF Toolbox",
-            f"http://localhost:{port}",
-            width=1400, height=900,
+            f"http://127.0.0.1:{port}",
+            width=1400,
+            height=900,
             min_size=(900, 600),
             text_select=True,
         )
         webview.start()
     else:
-        host = os.environ.get("FANTASYCUBE_HOST", "127.0.0.1")
-        print(f"[FantasyCube] Starting server on {host}:{port}")
+        LOGGER.info("Starting server on %s:%s (authentication=%s)", BIND_HOST, port, AUTH_ENABLED)
         from waitress import serve
-        serve(app, host=host, port=port)
+
+        serve(app, host=BIND_HOST, port=port, ident="FantasyCube")

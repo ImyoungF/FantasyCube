@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { ArrowLeft, Crop, FilePlus2, GripVertical, Redo2, RotateCw, Save, Scissors, Trash2, Undo2, UploadCloud } from 'lucide-react';
+import { ArrowLeft, Crop, FilePlus2, GripVertical, Redo2, RotateCw, Save, Trash2, Undo2, UploadCloud } from 'lucide-react';
 import { createMultiJob } from '../utils/jobApi';
 import JobStatusPanel from './JobStatusPanel';
+import { ToolIcon } from '../data/icons';
 
 async function previewFile(file, sourceIndex) {
   const body = new FormData();
@@ -105,7 +106,7 @@ export default function VisualPageEditor({ onBack, onOpenTasks }) {
   };
 
   return <div className="visual-suite page-editor">
-    <header className="workspace-topbar"><button className="icon-button" onClick={onBack}><ArrowLeft size={18} /></button><span className="workspace-topbar__icon"><Scissors size={21} /></span><div className="workspace-topbar__copy"><strong>统一页面编辑器</strong><small>合并、排序、旋转、删除、裁剪与插入空白页</small></div><span className="suite-counter">{pages.length} 页 · 已选 {selected.size}</span><button className="fc-button fc-button--primary" disabled={!pages.length} onClick={submit}><Save size={14} /> 导出编辑结果</button></header>
+    <header className="workspace-topbar"><button className="icon-button" onClick={onBack}><ArrowLeft size={18} /></button><span className="workspace-topbar__icon"><ToolIcon id="pageEditor" size={22} strokeWidth="1.8" /></span><div className="workspace-topbar__copy"><strong>统一页面编辑器</strong><small>合并、排序、旋转、删除、裁剪与插入空白页</small></div><span className="suite-counter">{pages.length} 页 · 已选 {selected.size}</span><button className="fc-button fc-button--primary" disabled={!pages.length} onClick={submit}><Save size={14} /> 导出编辑结果</button></header>
     <div className="page-editor__toolbar">
       <button {...getRootProps()}><input {...getInputProps()} /><UploadCloud size={15} /> 添加 PDF</button>
       <span />

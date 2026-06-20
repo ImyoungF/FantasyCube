@@ -4,6 +4,7 @@ import { Archive, ArrowLeft, BadgeCheck, CircleDashed, FileCheck2, ShieldAlert, 
 import { createJob, fetchCapabilities } from '../utils/jobApi';
 import { usePagePreview } from '../hooks/usePagePreview';
 import JobStatusPanel from './JobStatusPanel';
+import { ToolIcon } from '../data/icons';
 
 export default function VisualPdfA({ onBack, onOpenTasks }) {
   const { pages, loading, error: previewError, file, loadPages, reset } = usePagePreview();
@@ -17,7 +18,7 @@ export default function VisualPdfA({ onBack, onOpenTasks }) {
   const submit = async () => { if (!file) return; setError(''); try { setJob(await createJob('pdfa', file, { level })); } catch (submitError) { setError(submitError.message); } };
   const available = capabilities?.pdfa_available;
   return <div className="visual-suite pdfa-suite">
-    <header className="workspace-topbar"><button className="icon-button" onClick={onBack}><ArrowLeft size={18} /></button><span className="workspace-topbar__icon"><Archive size={21} /></span><div className="workspace-topbar__copy"><strong>PDF/A 归档转换</strong><small>转换后可使用 veraPDF 验证标准合规性</small></div><button className="fc-button fc-button--primary" disabled={!file || !available} onClick={submit}>开始转换与验证</button></header>
+    <header className="workspace-topbar"><button className="icon-button" onClick={onBack}><ArrowLeft size={18} /></button><span className="workspace-topbar__icon"><ToolIcon id="pdfa" size={22} strokeWidth="1.8" /></span><div className="workspace-topbar__copy"><strong>PDF/A 归档转换</strong><small>转换后可使用 veraPDF 验证标准合规性</small></div><button className="fc-button fc-button--primary" disabled={!file || !available} onClick={submit}>开始转换与验证</button></header>
     <div className="visual-suite__body pdfa-layout">
       <main className="pdfa-preview">
         {!file ? <div {...getRootProps()} className={`hero-dropzone ${isDragActive ? 'is-active' : ''}`}><input {...getInputProps()} /><span><UploadCloud size={30} /></span><h2>添加需要长期归档的 PDF</h2><p>页面内容保持可视，转换引擎会嵌入字体和 sRGB 输出意图。</p><button>选择 PDF</button></div> : <><div className="pdfa-document"><div className="pdfa-document__pages">{loading ? <CircleDashed className="spin" /> : pages.slice(0,3).map((page,index) => <img key={page.page} style={{ '--stack': index }} src={`data:image/png;base64,${page.data}`} alt="页面预览" />)}</div><div><span className="section-eyebrow">SOURCE DOCUMENT</span><h2>{file.name}</h2><p>{pages.length || '…'} 页 · 目标 {`PDF/A-${level.toUpperCase()}`}</p></div></div><div className="pdfa-journey"><div className={available ? 'is-ready' : 'is-blocked'}><span><FileCheck2 size={19} /></span><strong>结构分析</strong><small>检查字体、颜色与页面对象</small></div><i /><div className={available ? 'is-ready' : 'is-blocked'}><span><Archive size={19} /></span><strong>标准转换</strong><small>Ghostscript + ICC 输出意图</small></div><i /><div className={capabilities?.verapdf ? 'is-ready' : 'is-warning'}><span><BadgeCheck size={19} /></span><strong>合规验证</strong><small>{capabilities?.verapdf ? 'veraPDF 自动验证' : '未安装 veraPDF，仅结构检查'}</small></div></div></>}

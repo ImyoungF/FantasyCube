@@ -4,6 +4,7 @@ import { ArrowLeft, FileSearch2, ShieldCheck, Sparkles, UploadCloud } from 'luci
 import { createJob, inspectPrivacy } from '../utils/jobApi';
 import { usePagePreview } from '../hooks/usePagePreview';
 import JobStatusPanel from './JobStatusPanel';
+import { ToolIcon } from '../data/icons';
 
 
 export default function VisualPrivacyClean({ onBack, onOpenTasks }) {
@@ -39,7 +40,7 @@ export default function VisualPrivacyClean({ onBack, onOpenTasks }) {
   };
 
   return <div className="visual-suite privacy-suite">
-    <header className="workspace-topbar"><button className="icon-button" onClick={onBack}><ArrowLeft size={18} /></button><span className="workspace-topbar__icon"><ShieldCheck size={21} /></span><div className="workspace-topbar__copy"><strong>隐私清理</strong><small>扫描并移除 PDF 中的隐藏信息</small></div><button className="fc-button fc-button--primary" disabled={!file || checking} onClick={submit}>执行隐私清理</button></header>
+    <header className="workspace-topbar"><button className="icon-button" onClick={onBack}><ArrowLeft size={18} /></button><span className="workspace-topbar__icon"><ToolIcon id="privacyClean" size={22} strokeWidth="1.8" /></span><div className="workspace-topbar__copy"><strong>隐私清理</strong><small>扫描并移除 PDF 中的隐藏信息</small></div><button className="fc-button fc-button--primary" disabled={!file || checking} onClick={submit}>执行隐私清理</button></header>
     <div className="visual-suite__body privacy-layout">
       <main className="privacy-preview">
         {!file ? <div {...getRootProps()} className={`hero-dropzone ${isDragActive ? 'is-active' : ''}`}><input {...getInputProps()} /><span><UploadCloud size={30} /></span><h2>{isDragActive ? '松开开始扫描' : '拖入需要检查的 PDF'}</h2><p>上传后会先生成页面缩略图和隐私风险清单，不会立即修改文件。</p><button>选择 PDF</button></div> : <>

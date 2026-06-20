@@ -1,8 +1,10 @@
+import { ToolIcon } from '../data/icons';
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useDropzone } from "react-dropzone";
 import { fmtSize } from "../utils/format";
 import { downloadBlob } from "../utils/downloadBlob";
-import { ArrowLeft, CheckCircle2, FileArchive, Gauge, Image, Layers3, ShieldCheck, Sparkles, UploadCloud, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileArchive, Image, ShieldCheck, Sparkles, X } from "lucide-react";
+import UploadPrompt from "./UploadPrompt";
 import { createJob, fetchCapabilities } from "../utils/jobApi";
 import JobStatusPanel from "./JobStatusPanel";
 
@@ -45,8 +47,8 @@ export function VisualMerge({ onBack }) {
   return (
     <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
       <div style={{ display:"flex",alignItems:"center",gap:14,padding:"14px 28px",borderBottom:"1px solid var(--glass-border)",background:"var(--glass-bg)",backdropFilter:"saturate(180%) blur(24px)",WebkitBackdropFilter:"saturate(180%) blur(24px)" }}>
-        <button onClick={onBack} style={{ border:"none",background:"none",cursor:"pointer",fontSize:18,color:"var(--ink-40)",padding:4 }}>&larr;</button>
-        <span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)" }}>📑 合并 PDF</span>
+        <button className="icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={18} /></button>
+        <span className="workspace-topbar__icon"><ToolIcon id="merge" size={22} strokeWidth="1.8" /></span><span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)",marginLeft:12 }}>合并 PDF</span>
         <span style={{ fontFamily:"var(--font-text)",fontSize:12,color:"var(--ink-40)",marginLeft:10 }}>拖拽排序后合并 · {files.length} 个文件</span>
         <div style={{ flex:1 }} />
         <button onClick={doMerge} disabled={files.length<2||processing} style={{
@@ -59,11 +61,16 @@ export function VisualMerge({ onBack }) {
       </div>
       <div style={{ flex:1,overflow:"auto",padding:"24px" }}>
         <div style={{ maxWidth:700,margin:"0 auto" }}>
-          <div {...getRootProps({})} style={{ border:"2px dashed",borderColor:isDragActive?"var(--blue)":"var(--hairline)",borderRadius:14,padding:isDragActive?"32px 24px":"24px",textAlign:"center",cursor:"pointer",background:isDragActive?"var(--blue-light)":"var(--parchment)",marginBottom:20,transition:"all 0.25s" }}>
-            <input {...getInputProps()} />
-            <div style={{ fontSize:28,marginBottom:4 }}>+</div>
-            <div style={{ fontFamily:"var(--font-text)",fontSize:13,color:"var(--ink-40)" }}>添加更多 PDF 文件</div>
-          </div>
+          <UploadPrompt
+            getRootProps={getRootProps}
+            getInputProps={getInputProps}
+            isDragActive={isDragActive}
+            activeTitle="松开添加 PDF"
+            title={files.length ? '继续添加 PDF' : '拖入多个 PDF 开始合并'}
+            subtitle="支持多选，添加后可拖动调整顺序"
+            buttonLabel="选择 PDF"
+            className="merge-dropzone"
+          />
           {files.length === 0 && (
             <div style={{ textAlign:"center",padding:40,color:"var(--ink-40)",fontFamily:"var(--font-text)",fontSize:13 }}>
               拖入 PDF 开始合并（支持多个文件）
@@ -153,7 +160,7 @@ export function VisualCompress({ onBack, onOpenTasks }) {
     <div className="visual-suite compress-studio">
       <header className="workspace-topbar">
         <button className="icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={18} /></button>
-        <span className="workspace-topbar__icon"><FileArchive size={21} /></span>
+        <span className="workspace-topbar__icon"><ToolIcon id="compress" size={22} strokeWidth="1.8" /></span>
         <div className="workspace-topbar__copy">
           <strong>智能 PDF 压缩</strong>
           <small>先优化结构，再用视觉质量守门选择最小结果</small>
@@ -165,21 +172,6 @@ export function VisualCompress({ onBack, onOpenTasks }) {
       </header>
 
       <div className="visual-suite__body compress-studio__body">
-        <div className="compress-studio__intro">
-          <div>
-            <span className="section-eyebrow">QUALITY-AWARE COMPRESSION</span>
-            <h2>体积更小，但不盲目牺牲清晰度</h2>
-            <p>系统会生成多种压缩候选，对抽样页面进行视觉相似度和文字层校验，只选择达到清晰度门槛的方案。若没有候选更合适，会自动保留无损结果。</p>
-          </div>
-          <div className="compression-process" aria-label="压缩流程">
-            <span><Layers3 size={16} /><strong>结构优化</strong><small>清理冗余对象</small></span>
-            <i />
-            <span><Image size={16} /><strong>高清候选</strong><small>按需处理图片</small></span>
-            <i />
-            <span><Gauge size={16} /><strong>清晰度守门</strong><small>低于门槛即淘汰</small></span>
-          </div>
-        </div>
-
         <div className="compress-studio__grid">
           <section className="compress-panel">
             <header><span>1</span><div><strong>选择压缩策略</strong><small>智能推荐适合大多数文件</small></div></header>
@@ -208,12 +200,16 @@ export function VisualCompress({ onBack, onOpenTasks }) {
           <section className="compress-panel">
             <header><span>2</span><div><strong>添加 PDF</strong><small>图片型或扫描件通常节省更多</small></div></header>
             {!file ? (
-              <div {...getRootProps()} className={`compress-dropzone ${isDragActive ? 'is-active' : ''}`}>
-                <input {...getInputProps()} />
-                <span><UploadCloud size={27} /></span>
-                <strong>{isDragActive ? '松开开始分析' : '拖入一个 PDF'}</strong>
-                <small>或点击选择文件 · 文件仅在本机处理</small>
-              </div>
+              <UploadPrompt
+                getRootProps={getRootProps}
+                getInputProps={getInputProps}
+                isDragActive={isDragActive}
+                activeTitle="松开开始分析"
+                title="拖入一个 PDF"
+                subtitle="或点击选择文件，文件仅在本机处理"
+                buttonLabel="选择 PDF"
+                className="compress-dropzone"
+              />
             ) : (
               <div className="compress-file-card">
                 <span><FileArchive size={24} /></span>

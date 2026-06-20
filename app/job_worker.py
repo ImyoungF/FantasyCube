@@ -9,7 +9,6 @@ import os
 import shutil
 import socket
 import sqlite3
-import sys
 import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -42,7 +41,10 @@ def update(db_path: str, job_id: str, **fields: Any) -> None:
         return
     columns = ", ".join(f"{key}=?" for key in payload)
     with connect(db_path) as conn:
-        conn.execute(f"UPDATE jobs SET {columns} WHERE id=?", [*payload.values(), job_id])
+        conn.execute(
+            f"UPDATE jobs SET {columns} WHERE id=?",  # nosec B608
+            [*payload.values(), job_id],
+        )
 
 
 def load_job(db_path: str, job_id: str) -> dict[str, Any]:

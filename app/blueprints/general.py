@@ -1,206 +1,274 @@
 # -*- coding: utf-8 -*-
-from flask import Blueprint, request, send_file, jsonify
-from utils import cleanup, make_tmp, send_pdf, send_zip, get_files, page_range_spec, hex_to_rgb, pdf_pages_to_images, pdf_page_count
-import io, os, re, zipfile, tempfile, json, base64
+"""Core PDF page manipulation routes."""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import math
+
+from flask import Blueprint, jsonify, request, send_file
 from pypdf import PdfReader, PdfWriter
-from PIL import Image, ImageFilter, ImageEnhance, ImageDraw, ImageFont
-import pypdfium2 as pdfium
-import pdfplumber
+
+from utils import MAX_PDF_PAGES, get_files, internal_error, page_range_spec, pdf_page_count, pdf_pages_to_images, send_pdf, send_zip
+
+general_bp = Blueprint("general", __name__)
 
 
-general_bp = Blueprint('general', __name__)
+def _error(message: str, status: int = 400):
+    return jsonify({"error": message}), status
 
-# ================================================================
+
+def _rotation(value) -> int:
+    try:
+        angle = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("rotation must be 0, 90, 180, or 270") from exc
+    angle %= 360
+    if angle not in {0, 90, 180, 270}:
+        raise ValueError("rotation must be 0, 90, 180, or 270")
+    return angle
+
 
 @general_bp.route("/api/v1/general/merge-pdfs", methods=["POST"])
 def merge_pdfs():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    writer = PdfWriter()
-    for f in files:
-        tmp_reader = PdfReader(f.stream)
-        for page in tmp_reader.pages:
-            writer.add_page(page)
-    buf = io.BytesIO()
-    writer.write(buf)
-    buf.seek(0)
-    return send_file(buf, mimetype="application/pdf",
-                     as_attachment=True, download_name="merged.pdf")
+    files, error, status = get_files()
+    if error:
+        return _error(error, status)
+    try:
+        writer = PdfWriter()
+        page_count = 0
+        for upload in files:
+            reader = PdfReader(upload.stream)
+            page_count += len(reader.pages)
+            if page_count > MAX_PDF_PAGES:
+                return _error(f"merged PDF would exceed {MAX_PDF_PAGES} pages", 413)
+            for page in reader.pages:
+                writer.add_page(page)
+        return send_pdf(writer, "merged.pdf")
+    except Exception:
+        return internal_error("unable to merge PDFs")
 
 
 @general_bp.route("/api/v1/general/split-pages", methods=["POST"])
 def split_pages():
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
-    reader = PdfReader(files[0].stream)
-    total = len(reader.pages)
-    pages_val = request.form.get("pageNumbers", "all")
-    indices = list(range(total)) if pages_val.strip().lower() == "all" else page_range_spec(pages_val, total)
-    if not indices:
-        return jsonify({"error": "no valid pages selected"}), 400
-    if len(indices) == 1:
-        writer = PdfWriter()
-        writer.add_page(reader.pages[indices[0]])
-        return send_pdf(writer, f"page_{indices[0] + 1}.pdf")
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    try:
+        reader = PdfReader(files[0].stream)
+        total = len(reader.pages)
+        value = request.form.get("pageNumbers", "all")
+        indices = page_range_spec(value, total)
+        if not indices:
+            return _error("no valid pages selected")
+        if len(indices) == 1:
+            writer = PdfWriter()
+            writer.add_page(reader.pages[indices[0]])
+            return send_pdf(writer, f"page_{indices[0] + 1}.pdf")
 
-    files_dict = {}
-    for idx in indices:
-        writer = PdfWriter()
-        writer.add_page(reader.pages[idx])
-        buf = io.BytesIO()
-        writer.write(buf)
-        files_dict[f"page_{idx + 1}.pdf"] = buf.getvalue()
-    return send_zip(files_dict, "split_pages.zip")
+        output: dict[str, bytes] = {}
+        for index in indices:
+            writer = PdfWriter()
+            writer.add_page(reader.pages[index])
+            buffer = io.BytesIO()
+            writer.write(buffer)
+            output[f"page_{index + 1}.pdf"] = buffer.getvalue()
+        return send_zip(output, "split_pages.zip")
+    except ValueError as exc:
+        return _error(str(exc))
+    except Exception:
+        return internal_error("unable to split PDF")
 
 
 @general_bp.route("/api/v1/general/rotate-multi", methods=["POST"])
 def rotate_multi():
-    """Rotate individual pages by different angles."""
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
     try:
         rotations = json.loads(request.form.get("rotations", "{}"))
-    except:
-        rotations = {}
-    reader = PdfReader(files[0].stream)
-    writer = PdfWriter()
-    for i, page in enumerate(reader.pages):
-        angle = int(rotations.get(str(i), 0))
-        if angle:
-            page.rotate(angle)
-        writer.add_page(page)
-    return send_pdf(writer, "rotated.pdf")
+        if not isinstance(rotations, dict):
+            raise ValueError("rotations must be a JSON object")
+        if len(rotations) > MAX_PDF_PAGES:
+            raise ValueError("too many rotation entries")
+        reader = PdfReader(files[0].stream)
+        writer = PdfWriter()
+        for index, page in enumerate(reader.pages):
+            angle = _rotation(rotations.get(str(index), 0))
+            if angle:
+                page.rotate(angle)
+            writer.add_page(page)
+        return send_pdf(writer, "rotated.pdf")
+    except (json.JSONDecodeError, ValueError, TypeError) as exc:
+        return _error(str(exc) or "invalid rotations")
+    except Exception:
+        return internal_error("unable to rotate PDF")
+
 
 @general_bp.route("/api/v1/general/rotate-pdf", methods=["POST"])
 def rotate_pdf():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    angle = int(request.form.get("angle", 90))
-    reader = PdfReader(files[0].stream)
-    writer = PdfWriter()
-    for page in reader.pages:
-        page.rotate(angle)
-        writer.add_page(page)
-    return send_pdf(writer, "rotated.pdf")
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    try:
+        angle = _rotation(request.form.get("angle", 90))
+        reader = PdfReader(files[0].stream)
+        writer = PdfWriter()
+        for page in reader.pages:
+            if angle:
+                page.rotate(angle)
+            writer.add_page(page)
+        return send_pdf(writer, "rotated.pdf")
+    except ValueError as exc:
+        return _error(str(exc))
+    except Exception:
+        return internal_error("unable to rotate PDF")
 
-
-# ---- PDF All Pages Preview (for visual tools) ----
 
 @general_bp.route("/api/v1/general/preview-all-pages", methods=["POST"])
 def preview_all_pages():
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    images = []
     try:
         dpi = max(50, min(int(request.form.get("dpi", 100)), 120))
         pdf_bytes = files[0].stream.read()
         total = pdf_page_count(pdf_bytes)
-        images = pdf_pages_to_images(pdf_bytes, dpi=dpi, max_pages=50)
-        import base64 as b64
+        images = pdf_pages_to_images(pdf_bytes, dpi=dpi, max_pages=min(50, MAX_PDF_PAGES))
         result = []
-        for i, img in enumerate(images):
-            buf = io.BytesIO()
-            img.save(buf, format="PNG", optimize=True)
-            result.append({
-                "page": i + 1,
-                "width": img.width,
-                "height": img.height,
-                "data": b64.b64encode(buf.getvalue()).decode("utf-8"),
-            })
+        for index, image in enumerate(images):
+            buffer = io.BytesIO()
+            image.save(buffer, format="PNG", optimize=True)
+            result.append(
+                {
+                    "page": index + 1,
+                    "width": image.width,
+                    "height": image.height,
+                    "data": base64.b64encode(buffer.getvalue()).decode("ascii"),
+                }
+            )
         return jsonify({"pages": result, "total": total, "truncated": total > len(result)})
     except (TypeError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return _error(str(exc))
     except Exception:
-        return jsonify({"error": "unable to preview PDF"}), 500
+        return internal_error("unable to preview PDF")
+    finally:
+        for image in images:
+            image.close()
 
-
-# ---- PDF Page Preview (for visual crop) ----
 
 @general_bp.route("/api/v1/general/preview-page", methods=["POST"])
 def preview_page():
-    files, err, code = get_files()
-    if err:
-        return jsonify({"error": err}), code
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    images = []
     try:
-        page_number = max(1, int(request.form.get("page", 1)))
+        page_number = int(request.form.get("page", 1))
         dpi = max(50, min(int(request.form.get("dpi", 120)), 160))
+        if page_number < 1:
+            raise ValueError("page must be at least 1")
         pdf_bytes = files[0].stream.read()
         total = pdf_page_count(pdf_bytes)
         if page_number > total:
-            return jsonify({"error": "page out of range"}), 400
+            raise ValueError("page out of range")
         images = pdf_pages_to_images(pdf_bytes, dpi=dpi, page_indices=[page_number - 1], max_pages=1)
         if not images:
-            return jsonify({"error": "PDF has no pages"}), 400
-        buf = io.BytesIO()
-        images[0].save(buf, format="PNG", optimize=True)
-        buf.seek(0)
-        return send_file(buf, mimetype="image/png")
+            raise ValueError("PDF has no pages")
+        buffer = io.BytesIO()
+        images[0].save(buffer, format="PNG", optimize=True)
+        buffer.seek(0)
+        return send_file(buffer, mimetype="image/png")
     except (TypeError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return _error(str(exc))
     except Exception:
-        return jsonify({"error": "unable to preview PDF"}), 500
+        return internal_error("unable to preview PDF")
+    finally:
+        for image in images:
+            image.close()
 
 
 @general_bp.route("/api/v1/general/crop", methods=["POST"])
 def crop_pdf():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    x = float(request.form.get("x", 0))
-    y = float(request.form.get("y", 0))
-    w = float(request.form.get("width", 595))
-    h = float(request.form.get("height", 842))
-    # Convert from 120 DPI (preview) to 72 DPI (PDF points)
-    scale = 72.0 / 120.0
-    x *= scale
-    y *= scale
-    w *= scale
-    h *= scale
-    reader = PdfReader(files[0].stream)
-    writer = PdfWriter()
-    for page in reader.pages:
-        page.mediabox.lower_left = (x, page.mediabox.height - y - h)
-        page.mediabox.upper_right = (x + w, page.mediabox.height - y)
-        writer.add_page(page)
-    return send_pdf(writer, "cropped.pdf")
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    try:
+        values = [float(request.form.get(name, default)) for name, default in (
+            ("x", 0), ("y", 0), ("width", 595), ("height", 842)
+        )]
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("crop coordinates must be finite")
+        x, y, width, height = values
+        if x < 0 or y < 0 or width <= 0 or height <= 0:
+            raise ValueError("crop area must be positive")
 
+        scale = 72.0 / 120.0
+        x, y, width, height = (value * scale for value in values)
+        reader = PdfReader(files[0].stream)
+        writer = PdfWriter()
+        for page in reader.pages:
+            page_width = float(page.mediabox.width)
+            page_height = float(page.mediabox.height)
+            left = min(max(0.0, x), page_width)
+            top = min(max(0.0, y), page_height)
+            right = min(page_width, left + width)
+            bottom = max(0.0, page_height - top - height)
+            upper = min(page_height, page_height - top)
+            if right - left < 1 or upper - bottom < 1:
+                raise ValueError("crop area is outside one or more pages")
+            page.cropbox.lower_left = (left, bottom)
+            page.cropbox.upper_right = (right, upper)
+            writer.add_page(page)
+        return send_pdf(writer, "cropped.pdf")
+    except (TypeError, ValueError) as exc:
+        return _error(str(exc))
+    except Exception:
+        return internal_error("unable to crop PDF")
 
 
 @general_bp.route("/api/v1/general/remove-pages", methods=["POST"])
 def remove_pages():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    val = request.form.get("pageNumbers", "")
-    reader = PdfReader(files[0].stream)
-    total = len(reader.pages)
-    remove_indices = set(page_range_spec(val, total)) if val else set()
-    writer = PdfWriter()
-    for i in range(total):
-        if i not in remove_indices:
-            writer.add_page(reader.pages[i])
-    return send_pdf(writer, "pages_removed.pdf")
-# ================================================================
-#  NEW: Extract Pages (keep only specified pages)
-# ================================================================
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    try:
+        reader = PdfReader(files[0].stream)
+        total = len(reader.pages)
+        value = request.form.get("pageNumbers", "")
+        if not value.strip():
+            return _error("pageNumbers is required")
+        remove_indices = set(page_range_spec(value, total))
+        if not remove_indices:
+            return _error("no valid pages selected")
+        if len(remove_indices) >= total:
+            return _error("cannot remove every page")
+        writer = PdfWriter()
+        for index, page in enumerate(reader.pages):
+            if index not in remove_indices:
+                writer.add_page(page)
+        return send_pdf(writer, "pages_removed.pdf")
+    except Exception:
+        return internal_error("unable to remove pages")
 
-
-# ================================================================
 
 @general_bp.route("/api/v1/general/extract-pages", methods=["POST"])
 def extract_pages():
-    files, err, code = get_files()
-    if err: return jsonify({"error": err}), code
-    val = request.form.get("pageNumbers", "")
-    reader = PdfReader(files[0].stream)
-    total = len(reader.pages)
-    keep_indices = set(page_range_spec(val, total)) if val else set(range(total))
-    writer = PdfWriter()
-    for i in range(total):
-        if i in keep_indices:
-            writer.add_page(reader.pages[i])
-    return send_pdf(writer, "pages_extracted.pdf")
-
-# ================================================================
-#  NEW: Auto Redact (redact common patterns)
-# ================================================================
-
+    files, error, status = get_files(max_files=1)
+    if error:
+        return _error(error, status)
+    try:
+        reader = PdfReader(files[0].stream)
+        total = len(reader.pages)
+        value = request.form.get("pageNumbers", "")
+        indices = page_range_spec(value, total) if value.strip() else list(range(total))
+        if not indices:
+            return _error("no valid pages selected")
+        writer = PdfWriter()
+        for index in indices:
+            writer.add_page(reader.pages[index])
+        return send_pdf(writer, "pages_extracted.pdf")
+    except Exception:
+        return internal_error("unable to extract pages")

@@ -1,105 +1,123 @@
 # -*- coding: utf-8 -*-
-"""System routes: health, messages, static files, API docs."""
-from flask import Blueprint, request, jsonify
+"""System routes: health, local message board, static files, and API docs."""
+from __future__ import annotations
+
+import hmac
 import os
 import sqlite3
 from pathlib import Path
 
-from utils import APP_DATA_DIR
+from flask import Blueprint, abort, jsonify, request, send_from_directory
+
+from utils import APP_DATA_DIR, internal_error
+
+system_bp = Blueprint("system", __name__)
+STATIC_DIR = (Path(__file__).resolve().parent.parent / "static").resolve()
+DB_PATH = Path(os.environ.get("FANTASYCUBE_MESSAGE_DB", str(APP_DATA_DIR / "messages.sqlite3"))).expanduser()
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
-system_bp = Blueprint('system', __name__)
+def _init_message_db() -> None:
+    with sqlite3.connect(str(DB_PATH), timeout=10) as connection:
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA busy_timeout=10000")
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nickname TEXT NOT NULL DEFAULT '匿名用户',
+                content TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    try:
+        DB_PATH.chmod(0o600)
+    except OSError:
+        pass
 
-# ================================================================
+
+_init_message_db()
+
 
 @system_bp.route("/health", methods=["GET"])
 @system_bp.route("/api/v1/health", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "version": "1.0.0", "tools": 27, "background_jobs": True})
-
-DB_PATH = Path(os.environ.get("FANTASYCUBE_MESSAGE_DB", str(APP_DATA_DIR / "messages.sqlite3"))).expanduser()
-DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-def _init_message_db():
-    with sqlite3.connect(str(DB_PATH)) as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nickname TEXT NOT NULL DEFAULT '????',
-                content TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-_init_message_db()
+    return jsonify({"status": "ok", "version": "1.0.1", "tools": 27, "background_jobs": True})
 
 
 @system_bp.route("/api/messages", methods=["GET"])
 def get_messages():
     try:
-        with sqlite3.connect(str(DB_PATH)) as conn:
-            rows = conn.execute(
+        with sqlite3.connect(str(DB_PATH), timeout=10) as connection:
+            connection.execute("PRAGMA busy_timeout=10000")
+            rows = connection.execute(
                 "SELECT id, nickname, content, created_at FROM messages ORDER BY id DESC LIMIT 100"
             ).fetchall()
-        return jsonify([{"id":r[0],"nickname":r[1],"content":r[2],"created_at":r[3]} for r in rows])
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify([
+            {"id": row[0], "nickname": row[1], "content": row[2], "created_at": row[3]}
+            for row in rows
+        ])
+    except sqlite3.Error:
+        return internal_error("unable to read messages")
 
 
 @system_bp.route("/api/messages", methods=["POST"])
 def post_message():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required"}), 400
+    nickname = str(data.get("nickname") or "匿名用户").strip()[:20]
+    content = str(data.get("content") or "").strip()
+    if not content:
+        return jsonify({"error": "留言内容不能为空"}), 400
+    if len(content) > 1000:
+        return jsonify({"error": "留言内容过长"}), 400
     try:
-        data = request.get_json(force=True)
-        nickname = (data.get("nickname") or "匿名用户").strip()[:20]
-        content = (data.get("content") or "").strip()
-        if not content:
-            return jsonify({"error": "留言内容不能为空"}), 400
-        if len(content) > 1000:
-            return jsonify({"error": "留言内容过长"}), 400
-        with sqlite3.connect(str(DB_PATH)) as conn:
-            conn.execute(
+        with sqlite3.connect(str(DB_PATH), timeout=10) as connection:
+            connection.execute("PRAGMA busy_timeout=10000")
+            connection.execute(
                 "INSERT INTO messages (nickname, content) VALUES (?, ?)",
-                (nickname, content)
+                (nickname, content),
             )
         return jsonify({"ok": True, "nickname": nickname})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
+    except sqlite3.Error:
+        return internal_error("unable to save message")
 
 
 @system_bp.route("/api/messages/<int:msg_id>", methods=["DELETE"])
-def delete_message(msg_id):
-    admin_token = os.environ.get("FANTASYCUBE_ADMIN_TOKEN", "")
+def delete_message(msg_id: int):
+    admin_token = os.environ.get("FANTASYCUBE_ADMIN_TOKEN") or os.environ.get("FANTASYCUBE_API_TOKEN", "")
     if admin_token:
         supplied = request.headers.get("Authorization", "")
-        if supplied != f"Bearer {admin_token}":
+        expected = f"Bearer {admin_token}"
+        if not hmac.compare_digest(supplied, expected):
             return jsonify({"error": "unauthorized"}), 401
     elif request.remote_addr not in {"127.0.0.1", "::1"}:
         return jsonify({"error": "message deletion is local-only"}), 403
     try:
-        with sqlite3.connect(str(DB_PATH)) as conn:
-            cursor = conn.execute("DELETE FROM messages WHERE id = ?", (msg_id,))
+        with sqlite3.connect(str(DB_PATH), timeout=10) as connection:
+            cursor = connection.execute("DELETE FROM messages WHERE id = ?", (msg_id,))
             if cursor.rowcount == 0:
                 return jsonify({"error": "消息不存在"}), 404
         return jsonify({"ok": True})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except sqlite3.Error:
+        return internal_error("unable to delete message")
+
+
 @system_bp.route("/", methods=["GET"])
 def serve_root():
-    from flask import send_from_directory
-    import os
-    static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
-    return send_from_directory(static_dir, "index.html")
+    return send_from_directory(STATIC_DIR, "index.html")
 
 
 @system_bp.route("/<path:path>", methods=["GET"])
-def serve_frontend(path):
-    from flask import send_from_directory
-    import os
-    static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
-    if path and os.path.exists(os.path.join(static_dir, path)):
-        return send_from_directory(static_dir, path)
-    return send_from_directory(static_dir, "index.html")
-
-
+def serve_frontend(path: str):
+    if path.startswith("api/"):
+        abort(404)
+    candidate = (STATIC_DIR / path).resolve()
+    if candidate.is_relative_to(STATIC_DIR) and candidate.is_file():
+        return send_from_directory(STATIC_DIR, path)
+    return send_from_directory(STATIC_DIR, "index.html")
 
 
 @system_bp.route("/api/docs", methods=["GET"])
@@ -196,11 +214,11 @@ code.params{background:#fef3c7;color:#92400e;font-size:11px}
 </style>
 </head>
 <body>
-<div class="header"><h1>FantasyCube API 文档</h1><p>27 tools - All endpoints return file content or JSON - Local-first processing</p></div>
+<div class="header"><h1>FantasyCube API 文档</h1><p>27 tools - Local-first PDF processing API</p></div>
 <div class="container">
 <p class="endpoint-count">共 """ + str(len(endpoints)) + """ 个接口 - Base URL: <code>http://localhost:8082</code></p>
 <table><thead><tr><th>Method</th><th>Endpoint</th><th>Description</th><th>Parameters</th></tr></thead><tbody>""" + rows_html + """</tbody></table>
-<div class="footer">FantasyCube v1.0.0 - All processing is local and private - No data leaves your machine</div>
+<div class="footer">FantasyCube v1.0.1 - Local-first processing; network exposure requires explicit authentication</div>
 </div>
 </body>
 </html>"""

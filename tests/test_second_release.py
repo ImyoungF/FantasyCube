@@ -5,6 +5,7 @@ import json
 import os
 import stat
 import sys
+import textwrap
 import time
 import zipfile
 from pathlib import Path
@@ -39,6 +40,20 @@ def submit_multi(client, operation: str, files: list[tuple[bytes, str]], **param
     return response.get_json()
 
 
+def make_minimal_docx() -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+        )
+        archive.writestr(
+            "word/document.xml",
+            '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>fixture</w:t></w:r></w:p></w:body></w:document>',
+        )
+    return buffer.getvalue()
+
+
 def make_private_pdf(source: bytes) -> bytes:
     doc = fitz.open(stream=source, filetype="pdf")
     doc.set_metadata({"title": "Secret title", "author": "Alice", "keywords": "internal"})
@@ -61,9 +76,9 @@ def write_executable(path: Path, content: str) -> None:
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def test_health_is_public_1_0_0(client):
+def test_health_is_public_1_0_1(client):
     payload = client.get("/api/v1/health").get_json()
-    assert payload["version"] == "1.0.0"
+    assert payload["version"] == "1.0.1"
     assert isinstance(payload.get("tools"), int) and payload["tools"] > 0
 
 
@@ -183,19 +198,20 @@ def test_batch_workflow_outputs_zip_and_report(client, text_pdf_bytes):
 def test_office_conversion_uses_isolated_libreoffice_command(client, tmp_path, monkeypatch):
     tool_dir = tmp_path / "bin"
     tool_dir.mkdir()
-    write_executable(tool_dir / "soffice", """#!/usr/bin/env python3
-import pathlib, sys
-from reportlab.pdfgen import canvas
-args = sys.argv[1:]
-out = pathlib.Path(args[args.index('--outdir') + 1])
-source = pathlib.Path(args[-1])
-out.mkdir(parents=True, exist_ok=True)
-c = canvas.Canvas(str(out / (source.stem + '.pdf')))
-c.drawString(72, 760, 'LibreOffice fidelity fixture')
-c.save()
-""")
+    mock_script = textwrap.dedent("""
+        import pathlib, sys
+        from reportlab.pdfgen import canvas
+        args = sys.argv[1:]
+        out = pathlib.Path(args[args.index('--outdir') + 1])
+        source = pathlib.Path(args[-1])
+        out.mkdir(parents=True, exist_ok=True)
+        c = canvas.Canvas(str(out / (source.stem + '.pdf')))
+        c.drawString(72, 760, 'LibreOffice fidelity fixture')
+        c.save()
+        """)
+    write_executable(tool_dir / "soffice", mock_script)
     monkeypatch.setenv("PATH", f"{tool_dir}{os.pathsep}{os.environ.get('PATH', '')}")
-    job = submit_multi(client, "office-convert", [(b"fake office payload", "report.docx")], timeout=60)
+    job = submit_multi(client, "office-convert", [(make_minimal_docx(), "report.docx")], timeout=60)
     try:
         finished = wait_for_terminal(client, job["id"])
         assert finished["status"] == "completed", finished

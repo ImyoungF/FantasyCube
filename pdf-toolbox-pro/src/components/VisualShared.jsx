@@ -1,12 +1,14 @@
-import { ArrowLeft, FileText, LoaderCircle, ShieldCheck, UploadCloud } from 'lucide-react';
+import { ToolIcon } from '../data/icons';
+import { ArrowLeft, LoaderCircle, ShieldCheck } from 'lucide-react';
+import UploadPrompt from './UploadPrompt';
 
-export function TopBar({ onBack, title, subtitle, action, actionLabel, hasFile, actionStyle }) {
+export function TopBar({ onBack, title, subtitle, action, actionLabel, hasFile, actionStyle, iconId }) {
   const isBusy = typeof actionLabel === 'string' && actionLabel.includes('处理中');
   return (
     <header className="workspace-topbar visual-topbar">
       <button className="icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={18} /></button>
       <div className="workspace-topbar__copy visual-topbar__copy">
-        <strong>{title}</strong>
+        <strong>{iconId && <span className="workspace-topbar__icon"><ToolIcon id={iconId} size={22} strokeWidth="1.8" color="currentColor" /></span>}{title}</strong>
         <small>{subtitle}</small>
       </div>
       <span className="workspace-topbar__local"><ShieldCheck size={14} /> 本地处理</span>
@@ -30,16 +32,12 @@ export function Body({ dropProps, input, isDragActive, file, loading, error, chi
     <div className="visual-body">
       <div className="visual-body__inner">
         {!file ? (
-          <div {...dropProps} className={`visual-dropzone ${isDragActive ? 'is-active' : ''}`}>
-            {input}
-            <span className="visual-dropzone__rings" aria-hidden="true" />
-            <span className="visual-dropzone__icon">
-              {isDragActive ? <FileText size={29} /> : <UploadCloud size={29} />}
-            </span>
-            <strong>{isDragActive ? '松开即可载入 PDF' : '拖入 PDF 开始编辑'}</strong>
-            <small>或点击选择本机文件，处理过程不会上传云端</small>
-            <span className="visual-dropzone__button">选择 PDF</span>
-          </div>
+          <UploadPrompt
+            rootProps={dropProps}
+            inputNode={input}
+            isDragActive={isDragActive}
+            className="visual-dropzone"
+          />
         ) : loading ? (
           <div className="visual-loading">
             <span><LoaderCircle className="spin" size={25} /></span>

@@ -3,10 +3,12 @@ import { useDropzone } from 'react-dropzone';
 import { cancelJob, createJob, downloadJob, fetchCapabilities, fetchJob } from '../utils/jobApi';
 import { TopBar } from './VisualShared';
 import { fmtSize } from '../utils/format';
+import { FileText } from 'lucide-react';
+import UploadPrompt from './UploadPrompt';
 
 const config = {
-  ocr: { title:'OCR 文字识别', subtitle:'扫描件转为可搜索 PDF', button:'创建 OCR 任务', icon:'🔎' },
-  repair: { title:'PDF 修复', subtitle:'重建结构、清理对象并优化快速打开', button:'创建修复任务', icon:'🛠️' },
+  ocr: { title:'OCR 文字识别', subtitle:'扫描件转为可搜索 PDF', button:'创建 OCR 任务', iconId:'ocr' },
+  repair: { title:'PDF 修复', subtitle:'重建结构、清理对象并优化快速打开', button:'创建修复任务', iconId:'repair' },
 };
 
 function Checkbox({ checked, onChange, children }) {
@@ -51,18 +53,28 @@ export default function VisualAsyncJob({ operation, onBack, onOpenTasks }) {
   const active = job && ['queued','launching','running','cancelling'].includes(job.status);
 
   return <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',background:'var(--canvas)'}}>
-    <TopBar onBack={onBack} title={meta.title} subtitle={meta.subtitle} action={submit} actionLabel={active?'处理中…':meta.button} hasFile={!!file && !active} />
+    <TopBar onBack={onBack} iconId={meta.iconId} title={meta.title} subtitle={meta.subtitle} action={submit} actionLabel={active?'处理中…':meta.button} hasFile={!!file && !active} />
     <div style={{flex:1,overflow:'auto',padding:'28px'}}>
       <div style={{maxWidth:760,margin:'0 auto',display:'flex',flexDirection:'column',gap:18}}>
         {capabilities && operation==='ocr' && !capabilities.ocr_available && <div style={{padding:'11px 14px',background:'#fff7ed',color:'#9a3412',borderRadius:9,fontSize:12}}>未检测到 OCR 引擎。请安装 Tesseract；推荐额外安装 OCRmyPDF。</div>}
         {capabilities && operation==='repair' && !capabilities.pikepdf && <div style={{padding:'11px 14px',background:'#eff6ff',color:'#1d4ed8',borderRadius:9,fontSize:12}}>未安装 pikepdf，将自动使用 PyMuPDF 兼容修复模式。</div>}
 
-        <div {...getRootProps()} style={{border:'2px dashed',borderColor:isDragActive?'var(--blue)':'var(--hairline)',borderRadius:14,padding:'34px 24px',textAlign:'center',cursor:'pointer',background:isDragActive?'var(--blue-light)':'var(--parchment)'}}>
-          <input {...getInputProps()} />
-          <div style={{fontSize:38}}>{meta.icon}</div>
-          <div style={{fontSize:14,fontWeight:600,color:'var(--ink)',marginTop:8}}>{file ? file.name : '拖入 PDF 或点击选择'}</div>
-          {file && <div style={{fontSize:12,color:'var(--ink-40)',marginTop:5}}>{fmtSize(file.size)} · 点击可更换文件</div>}
-        </div>
+        {!file ? (
+          <UploadPrompt
+            getRootProps={getRootProps}
+            getInputProps={getInputProps}
+            isDragActive={isDragActive}
+            title={operation === 'ocr' ? '拖入 PDF 开始 OCR' : '拖入 PDF 开始修复'}
+            subtitle="文件会在隔离任务中处理，不会上传云端"
+            buttonLabel="选择 PDF"
+          />
+        ) : (
+          <button {...getRootProps()} className="selected-upload-file">
+            <input {...getInputProps()} />
+            <span><FileText size={24} /></span>
+            <div><strong>{file.name}</strong><small>{fmtSize(file.size)} · 点击可更换文件</small></div>
+          </button>
+        )}
 
         <div style={{background:'var(--parchment)',border:'1px solid var(--hairline)',borderRadius:13,padding:18,display:'flex',flexDirection:'column',gap:14}}>
           <strong style={{fontSize:13,color:'var(--ink)'}}>处理选项</strong>

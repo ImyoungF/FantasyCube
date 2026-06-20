@@ -108,7 +108,7 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
     <div className="workspace-shell">
       <header className="workspace-topbar">
         <button className="icon-button" onClick={onBack} aria-label="返回工具首页"><ArrowLeft size={18} /></button>
-        <span className="workspace-topbar__icon"><ToolIcon id={tool.id} size={21} color="currentColor" /></span>
+        <span className="workspace-topbar__icon"><ToolIcon id={tool.id} size={22} strokeWidth="1.8" /></span>
         <div className="workspace-topbar__copy">
           <strong>{tool.name}</strong>
           <small>{tool.desc}</small>
