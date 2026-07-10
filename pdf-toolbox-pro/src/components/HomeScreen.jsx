@@ -100,10 +100,6 @@ export default function HomeScreen({ tools, recentTools = [], onSelect }) {
 
         <div className="home-hero__content">
           <div className="home-hero__copy">
-            <h1>
-              百用成器，<br />
-              <span>游刃有余</span>
-            </h1>
             <p>在线站点会将文件加密传输至服务器临时处理，任务按匿名会话隔离。</p>
 
             <div className="home-hero__actions">

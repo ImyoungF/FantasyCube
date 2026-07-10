@@ -23,11 +23,6 @@ export default function ShowcaseCard({ visible }) {
     <div className={`showcase-wrap ${visible ? 'is-visible' : ''}`}>
       <div className="showcase-card" onPointerMove={onPointerMove} onPointerLeave={reset}>
         <span className="showcase-card__glow" aria-hidden="true" />
-        <div className="showcase-windowbar" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
         <div className="showcase-card__header">
           <BrandLogo size={40} className="showcase-card__logo" />
           <div>
