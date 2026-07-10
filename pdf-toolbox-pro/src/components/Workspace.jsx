@@ -15,7 +15,6 @@ import { ToolIcon } from '../data/icons';
 import { useFileStore } from '../stores/fileStore';
 import { useAPI } from '../hooks/useAPI';
 import { fmtSize } from '../utils/format';
-import VisualBatchWorkflow from './VisualBatchWorkflow';
 
 const VisualCrop = lazy(() => import('./VisualCrop'));
 const VisualAsyncJob = lazy(() => import('./VisualAsyncJob'));
@@ -68,7 +67,6 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
   );
 
   if (tool.id === 'pageEditor') return lazyView(<VisualPageEditor onBack={onBack} onOpenTasks={onOpenTasks} />);
-  if (tool.id === 'batchWorkflow') return lazyView(<VisualBatchWorkflow onBack={onBack} onOpenTasks={onOpenTasks} />);
   if (tool.id === 'privacyClean') return lazyView(<VisualPrivacyClean onBack={onBack} onOpenTasks={onOpenTasks} />);
   if (tool.id === 'pdfa') return lazyView(<VisualPdfA onBack={onBack} onOpenTasks={onOpenTasks} />);
   if (tool.id === 'officeToPdf') return lazyView(<VisualOfficeConvert onBack={onBack} onOpenTasks={onOpenTasks} />);
@@ -120,7 +118,7 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
   return (
     <div className="workspace-shell">
       <header className="workspace-topbar">
-        <button className="icon-button" onClick={onBack} aria-label="返回工具首页"><ArrowLeft size={18} /></button>
+        <button className="icon-button" onClick={onBack} aria-label="返回页面工作台"><ArrowLeft size={18} /></button>
         <span className="workspace-topbar__icon"><ToolIcon id={tool.id} size={22} strokeWidth="1.8" /></span>
         <div className="workspace-topbar__copy">
           <strong>{tool.name}</strong>

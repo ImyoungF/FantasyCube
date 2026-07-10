@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from job_operations import compress_job, office_convert_job, page_edit_job, pdfa_job, privacy_clean_job, workflow_job
+from job_operations import compress_job, office_convert_job, page_edit_job, pdfa_job, privacy_clean_job
 
 
 def utc_now() -> str:
@@ -317,7 +317,6 @@ def main() -> int:
             output_path, output_name, message = repair_pdf(args.db, job)
         else:
             handlers = {
-                "workflow": workflow_job,
                 "compress": compress_job,
                 "privacy_clean": privacy_clean_job,
                 "pdfa": pdfa_job,

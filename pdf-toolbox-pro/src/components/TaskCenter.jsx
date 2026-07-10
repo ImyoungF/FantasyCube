@@ -12,7 +12,6 @@ import {
   ScanText,
   Trash2,
   Wrench,
-  Workflow,
   ShieldCheck,
   Archive,
   Scissors,
@@ -22,8 +21,8 @@ import {
 import { cancelJob, deleteJob, downloadJob, fetchJobs, retryJob } from '../utils/jobApi';
 import FeatureGuide, { GuideBanner, GuideButton } from './FeatureGuide';
 
-const labels = { ocr: 'OCR 文字识别', repair: 'PDF 修复', compress: '智能 PDF 压缩', workflow: '批量工作流', privacy_clean: '隐私清理', pdfa: 'PDF/A 归档', page_edit: '页面编辑器', office_convert: 'Office 高保真转换' };
-const operationIcons = { ocr: <ScanText size={21} />, repair: <Wrench size={21} />, compress: <Archive size={21} />, workflow: <Workflow size={21} />, privacy_clean: <ShieldCheck size={21} />, pdfa: <Archive size={21} />, page_edit: <Scissors size={21} />, office_convert: <FileOutput size={21} /> };
+const labels = { ocr: 'OCR 文字识别', repair: 'PDF 修复', compress: '智能 PDF 压缩', privacy_clean: '隐私清理', pdfa: 'PDF/A 归档', page_edit: '页面编辑器', office_convert: 'Office 高保真转换' };
+const operationIcons = { ocr: <ScanText size={21} />, repair: <Wrench size={21} />, compress: <Archive size={21} />, privacy_clean: <ShieldCheck size={21} />, pdfa: <Archive size={21} />, page_edit: <Scissors size={21} />, office_convert: <FileOutput size={21} /> };
 const statusText = {
   queued: '等待中',
   launching: '启动中',

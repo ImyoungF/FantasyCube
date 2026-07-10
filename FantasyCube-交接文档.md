@@ -44,14 +44,11 @@ D:\个人AI工作站\
 │       ├── index.css                 # CSS 变量 + 动画
 │       ├── components/
 │       │   ├── Cover.jsx             # 封面（3D cube + 动画背景）
-│       │   ├── HomeScreen.jsx        # 首页（工具网格 + 推荐卡片）
 │       │   ├── Sidebar.jsx           # 侧边栏（搜索 + 分类 + 流水线/留言板）
 │       │   ├── Workspace.jsx         # 工具路由（18个可视化 + 3个通用）
 │       │   ├── DropZone.jsx
 │       │   ├── ParameterForm.jsx
-│       │   ├── PipelinePanel.jsx     # 流水线
 │       │   ├── MessagePanel.jsx      # 留言板
-│       │   ├── CountUp.jsx / ShowcaseCard.jsx
 │       │   ├── VisualShared.jsx      # 共享 TopBar/Body
 │       │   ├── VisualCrop.jsx        # 可视化裁剪
 │       │   ├── VisualPageTools.jsx   # 旋转/提取/删除（3组件）
@@ -259,10 +256,9 @@ requirements.txt:
 - src/utils/format.js
 - src/hooks/useAPI.js, src/hooks/usePagePreview.js
 - src/stores/fileStore.js, src/stores/pipelineStore.js, src/stores/themeStore.js
-- src/components/Cover.jsx, HomeScreen.jsx, Sidebar.jsx
+- src/components/Cover.jsx, Sidebar.jsx
 - src/components/Workspace.jsx, DropZone.jsx, ParameterForm.jsx
-- src/components/PipelinePanel.jsx, MessagePanel.jsx
-- src/components/CountUp.jsx, ShowcaseCard.jsx
+- src/components/MessagePanel.jsx
 - src/components/VisualShared.jsx
 - src/components/VisualCrop.jsx, VisualPageTools.jsx, VisualMoreTools.jsx
 - src/components/VisualMergeCompress.jsx, VisualExtraTools.jsx

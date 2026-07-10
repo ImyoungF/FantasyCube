@@ -55,7 +55,7 @@ JOB_STORAGE_LIMIT_MB_PER_OWNER = max(64, int(os.environ.get("FANTASYCUBE_JOB_STO
 
 _STATUS_TERMINAL = {"completed", "failed", "cancelled", "expired"}
 _STATUS_ACTIVE = {"launching", "running", "cancelling"}
-ALLOWED_OPERATIONS = {"ocr", "repair", "compress", "workflow", "privacy_clean", "pdfa", "page_edit", "office_convert"}
+ALLOWED_OPERATIONS = {"ocr", "repair", "compress", "privacy_clean", "pdfa", "page_edit", "office_convert"}
 OFFICE_EXTENSIONS = {".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".rtf"}
 _processes: dict[str, subprocess.Popen] = {}
 _launching: set[str] = set()
@@ -400,7 +400,7 @@ def _insert_job(
 def create_job(file_storage, operation: str, params: dict[str, Any], owner_id: str = "legacy") -> dict[str, Any]:
     if operation not in ALLOWED_OPERATIONS:
         raise ValueError("unsupported job operation")
-    if operation in {"workflow", "page_edit"}:
+    if operation == "page_edit":
         return create_multi_job([file_storage], operation, params, owner_id=owner_id)
 
     job_id = uuid.uuid4().hex
@@ -424,7 +424,7 @@ def create_job(file_storage, operation: str, params: dict[str, Any], owner_id: s
 
 
 def create_multi_job(file_storages, operation: str, params: dict[str, Any], owner_id: str = "legacy") -> dict[str, Any]:
-    if operation not in {"workflow", "page_edit"}:
+    if operation != "page_edit":
         raise ValueError("unsupported multi-file job operation")
     files = list(file_storages)
     if not files:
@@ -745,6 +745,8 @@ def retry_job(job_id: str, owner_id: str | None = None) -> dict[str, Any] | None
     old = get_job(job_id, include_paths=True, owner_id=owner_id)
     if not old:
         return None
+    if old["operation"] not in ALLOWED_OPERATIONS:
+        raise ValueError("unsupported job operation")
     if old["status"] not in {"failed", "cancelled", "expired"}:
         raise ValueError("only failed, cancelled, or expired jobs can be retried")
     source = Path(old["input_path"])

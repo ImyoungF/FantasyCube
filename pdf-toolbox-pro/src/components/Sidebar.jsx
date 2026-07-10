@@ -2,13 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  LayoutGrid,
   ListTodo,
   MessageCircleMore,
   Search,
   ShieldCheck,
   Sparkles,
-  Workflow,
   X,
 } from 'lucide-react';
 import { ToolIcon } from '../data/icons';
@@ -21,8 +19,7 @@ export default function Sidebar({
   onSelect,
   search,
   onSearch,
-  onHome,
-  onPipeline,
+  onDefaultTool,
   onTasks,
   showMessages,
   onToggleMessages,
@@ -51,7 +48,7 @@ export default function Sidebar({
   return (
     <aside className={`fc-sidebar ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="sidebar-head">
-        <button className="sidebar-logo" onClick={onHome} title="返回首页">
+        <button className="sidebar-logo" onClick={onDefaultTool} title="打开页面工作台">
           <BrandLogo size={42} className="sidebar-logo__mark" />
           {!collapsed && (
             <span className="sidebar-logo__text">
@@ -71,10 +68,6 @@ export default function Sidebar({
       </div>
 
       <div className="sidebar-actions">
-        <button className="sidebar-action is-primary" onClick={onPipeline} title="流水线">
-          <Workflow size={17} />
-          {!collapsed && <><span>流水线</span><kbd>⌘P</kbd></>}
-        </button>
         <button className="sidebar-action" onClick={onTasks} title="任务中心">
           <ListTodo size={17} />
           {!collapsed && <><span>任务中心</span><kbd>⌘J</kbd></>}
@@ -109,11 +102,6 @@ export default function Sidebar({
       )}
 
       <nav className="sidebar-nav" aria-label="PDF 工具">
-        <button className="sidebar-home-link" onClick={onHome} title="工具首页">
-          <LayoutGrid size={17} />
-          {!collapsed && <span>工具首页</span>}
-        </button>
-
         {CAT_ORDER.map(category => {
           const categoryTools = grouped[category];
           if (!categoryTools?.length) return null;

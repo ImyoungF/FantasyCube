@@ -31,7 +31,7 @@ Cloudflare NS：brianna.ns.cloudflare.com、jihoon.ns.cloudflare.com
 
 ## 项目简介
 
-FantasyCube 是 React 19 前端 + Flask 后端的在线 PDF 工具箱。前端负责工具选择、上传、可视化操作、任务中心和批量工作流；后端负责 PDF 合并、拆分、压缩、OCR、转换、安全处理和异步任务队列。
+FantasyCube 是 React 19 前端 + Flask 后端的在线 PDF 工具箱。前端负责工具选择、上传、可视化操作和任务中心；后端负责 PDF 合并、拆分、压缩、OCR、转换、安全处理和异步任务队列。
 
 公开站点通过 HTTPS 上传文件到服务器临时处理，后台任务按匿名会话隔离，结果自动过期清理。项目也可以本机自托管运行。
 
@@ -82,7 +82,7 @@ FantasyCube/
 - 格式转换：PDF 转图片、Word、Excel、文本，图片转 PDF，Office 转 PDF，PDF/A 归档
 - 压缩修复：智能压缩、PDF 修复、去空白页
 - 提取分析：OCR 文字识别、提取图片、PDF 属性查看
-- 效率工具：批量工作流、任务中心、后台任务取消/重试/下载
+- 效率工具：去空白页、任务中心、后台任务取消/重试/下载
 
 ## 本地启动
 

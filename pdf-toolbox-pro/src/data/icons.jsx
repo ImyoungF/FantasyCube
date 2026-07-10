@@ -49,7 +49,6 @@ const TOOL_PATHS = {
   "replaceColor": "M12 2a8 8 0 100 16 8 8 0 000-16 M12 6a4 4 0 100 8 4 4 0 000-8",
   "scanner": "M3 7h3V5h12v2h3v12H3z M7 10h10 M7 13h8 M7 16h6",
   "removeImgs": "M4 5h16v10H4z M14 16l-2 3-2-3 M12 16v4 M20 4l-16 16",
-  "batchWorkflow": "M4 6h6v5H4z M14 13h6v5h-6z M10 8h4v8h-4 M7 16h3",
   "autoRename": "M17 3l3 3-11 11-3-1-1-3z M9 19l-3 3 M20 6l-3-3",
   "autoSplit": "M9 5l3-3 3 3 M9 12l3 3 3-3 M9 19l3 3 3-3",
   "removeBlanks": "M6 4h12v16H6z M3 2l18 18",

@@ -170,32 +170,6 @@ def test_page_editor_plan_reorders_rotates_crops_and_inserts_blank(client, text_
         cleanup(client, job["id"])
 
 
-def test_batch_workflow_outputs_zip_and_report(client, text_pdf_bytes):
-    steps = [
-        {"type": "rotate", "params": {"angle": 90, "pages": "1"}},
-        {"type": "page_numbers", "params": {"start": 5, "position": "bottom", "fontSize": 10}},
-        {"type": "watermark", "params": {"text": "Internal", "fontSize": 28, "opacity": 0.18}},
-        {"type": "compress", "params": {}},
-    ]
-    job = submit_multi(client, "workflow", [(text_pdf_bytes, "alpha.pdf"), (text_pdf_bytes, "beta.pdf")], steps=steps)
-    try:
-        finished = wait_for_terminal(client, job["id"])
-        assert finished["status"] == "completed", finished
-        assert finished["output_mime"] == "application/zip"
-        download = client.get(f"/api/v1/jobs/{job['id']}/download")
-        assert download.status_code == 200
-        archive = zipfile.ZipFile(io.BytesIO(download.data))
-        names = archive.namelist()
-        assert "workflow-report.json" in names
-        pdf_names = [name for name in names if name.endswith(".pdf")]
-        assert len(pdf_names) == 2
-        report = json.loads(archive.read("workflow-report.json"))
-        assert len(report["files"]) == 2
-        assert len(report["steps"]) == 4
-    finally:
-        cleanup(client, job["id"])
-
-
 def test_office_conversion_uses_isolated_libreoffice_command(monkeypatch, tmp_path):
     """Verify LibreOffice is invoked with isolated profile, argument list,
     and that internal paths do not leak on failure.  Only mock the external

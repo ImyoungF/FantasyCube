@@ -137,17 +137,16 @@ def test_office_zip_traversal_and_wrong_structure_are_rejected(client):
     assert "structure" in response.get_json()["error"]
 
 
-def test_workflow_and_page_plan_limits_return_400(client, text_pdf_bytes):
-    steps = [{"type": "rotate", "params": {}}] * 51
-    response = _post_pdf(
-        client,
-        "/api/v1/jobs/workflow",
-        text_pdf_bytes,
-        steps=json.dumps(steps),
-    )
-    assert response.status_code == 400
-    assert "at most 50" in response.get_json()["error"]
+def test_removed_workflow_endpoints_are_rejected(client):
+    response = client.post("/api/v1/jobs/workflow")
+    assert response.status_code == 405
 
+    response = client.post("/api/v1/jobs", data={"operation": "workflow"})
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "unsupported operation"
+
+
+def test_page_plan_limits_return_400(client, text_pdf_bytes):
     plan = [{"source": 0, "page": 0}] * 5001
     response = _post_pdf(
         client,

@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 import subprocess
-import zipfile
 from pathlib import Path
 from functools import lru_cache
 from typing import Any, Callable
@@ -331,65 +330,6 @@ def compress_job(job: dict[str, Any], update: Progress) -> tuple[Path, str, str,
     else:
         message = "原文件已接近最优，已保留清晰度更高的结果"
     return target, f"compressed_{_safe_stem(job['original_name'])}.pdf", "application/pdf", message, report
-
-
-def apply_workflow(source: Path, output: Path, steps: list[dict[str, Any]], workspace: Path, update: Progress, base_progress: int, span: int) -> list[dict[str, Any]]:
-    if not steps:
-        shutil.copy2(source, output)
-        return []
-    current = source
-    report = []
-    handlers = {
-        "rotate": _apply_rotate,
-        "remove_blanks": _apply_remove_blanks,
-        "page_numbers": _apply_page_numbers,
-        "watermark": _apply_watermark,
-    }
-    for index, step in enumerate(steps):
-        step_type = str(step.get("type", ""))
-        params = step.get("params") if isinstance(step.get("params"), dict) else {}
-        target = output if index == len(steps) - 1 else workspace / f"step-{index:02d}.pdf"
-        progress = base_progress + int((index / max(1, len(steps))) * span)
-        update(progress=progress, message=f"正在执行步骤 {index + 1}/{len(steps)}：{step_type}")
-        if step_type == "privacy_clean":
-            details = privacy_clean(current, target, params)
-        elif step_type == "compress":
-            details = _apply_compress(current, target, params)
-        elif step_type in handlers:
-            handlers[step_type](current, target, params)
-            details = {"ok": True}
-        else:
-            raise ValueError(f"不支持的工作流步骤：{step_type}")
-        report.append({"type": step_type, "details": details})
-        current = target
-    return report
-
-
-def workflow_job(job: dict[str, Any], update: Progress) -> tuple[Path, str, str, str, dict[str, Any]]:
-    manifest = _load_manifest(Path(job["input_path"]))
-    steps = job["params"].get("steps") or []
-    if not isinstance(steps, list) or not steps:
-        raise ValueError("工作流至少需要一个处理步骤")
-    job_dir = Path(job["input_path"]).parent
-    output_dir = job_dir / "outputs"
-    output_dir.mkdir(exist_ok=True)
-    results = []
-    for file_index, item in enumerate(manifest):
-        source = Path(item["path"])
-        output = output_dir / f"{_safe_stem(item['name'])}_processed.pdf"
-        base = 5 + int((file_index / len(manifest)) * 85)
-        span = max(5, int(80 / len(manifest)))
-        workspace = job_dir / f"work-{file_index:03d}"
-        workspace.mkdir(exist_ok=True)
-        report = apply_workflow(source, output, steps, workspace, update, base, span)
-        results.append({"input": item["name"], "output": output.name, "steps": report})
-    archive = job_dir / "workflow-results.zip"
-    update(progress=94, message="正在打包批量处理结果")
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
-        for path in sorted(output_dir.glob("*.pdf")):
-            bundle.write(path, arcname=path.name)
-        bundle.writestr("workflow-report.json", json.dumps({"files": results, "steps": steps}, ensure_ascii=False, indent=2))
-    return archive, "workflow-results.zip", "application/zip", f"批量工作流完成，共处理 {len(results)} 个文件", {"files": results, "steps": steps}
 
 
 def page_edit_job(job: dict[str, Any], update: Progress) -> tuple[Path, str, str, str, dict[str, Any]]:

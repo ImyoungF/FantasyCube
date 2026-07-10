@@ -42,9 +42,7 @@ FantasyCube/
 │   │   ├── components/               # UI 组件
 │   │   │   ├── Cover.jsx             # 3D 立方体启动封面
 │   │   │   ├── Sidebar.jsx           # 左侧工具导航（分类 + 搜索）
-│   │   │   ├── HomeScreen.jsx        # 工具首页（卡片网格）
 │   │   │   ├── Workspace.jsx         # 工具操作区路由
-│   │   │   ├── PipelinePanel.jsx     # 批量流水线面板
 │   │   │   ├── MessagePanel.jsx      # 留言板
 │   │   │   ├── Visual*.jsx           # 各工具可视化组件
 │   │   │   └── BrandLogo.jsx         # Logo 组件

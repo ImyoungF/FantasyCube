@@ -173,7 +173,6 @@ def api_docs():
         {"cat": "提取分析", "method": "POST", "path": "/api/v1/jobs/ocr", "desc": "创建 OCR 可搜索 PDF 任务", "params": "fileInput, languages, deskew, rotatePages"},
         {"cat": "提取分析", "method": "POST", "path": "/api/v1/misc/extract-images", "desc": "提取PDF中所有嵌入图片", "params": "fileInput"},
         {"cat": "效率工具", "method": "POST", "path": "/api/v1/misc/remove-blanks", "desc": "删除PDF中所有空白页面", "params": "fileInput"},
-        {"cat": "效率工具", "method": "POST", "path": "/api/v1/jobs/workflow", "desc": "批量执行旋转、空白页、页码、水印、隐私清理和压缩步骤", "params": "fileInput (xN), steps (JSON)"},
         {"cat": "系统", "method": "GET", "path": "/health", "desc": "服务器健康检查", "params": "无"},
         {"cat": "系统", "method": "POST", "path": "/api/v1/jobs", "desc": "统一创建后台任务", "params": "operation, fileInput, 任务参数"},
         {"cat": "系统", "method": "GET", "path": "/api/v1/jobs", "desc": "任务列表与进度", "params": "limit"},

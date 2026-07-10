@@ -3,31 +3,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Cover from './components/Cover';
 import Sidebar from './components/Sidebar';
 import Workspace from './components/Workspace';
-import PipelinePanel from './components/PipelinePanel';
 import MessagePanel from './components/MessagePanel';
 import TaskCenter from './components/TaskCenter';
-import HomeScreen from './components/HomeScreen';
 import { TOOLS } from './data/tools';
 
-const RECENT_KEY = 'fantasycube:recent-tools';
-
-function readRecentTools() {
-  try {
-    const value = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    return Array.isArray(value) ? value.filter(Boolean).slice(0, 5) : [];
-  } catch {
-    return [];
-  }
-}
+const DEFAULT_TOOL = TOOLS.find(tool => tool.id === 'pageEditor') ?? TOOLS[0];
 
 export default function App() {
-  const [activeTool, setActiveTool] = useState(null);
-  const [showPipeline, setShowPipeline] = useState(false);
+  const [activeTool, setActiveTool] = useState(DEFAULT_TOOL);
   const [showMessages, setShowMessages] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
   const [search, setSearch] = useState('');
   const [phase, setPhase] = useState('cover');
-  const [recentIds, setRecentIds] = useState(readRecentTools);
   const shellRef = useRef(null);
 
 
@@ -38,37 +25,18 @@ export default function App() {
       .some(value => value.toLowerCase().includes(query)));
   }, [search]);
 
-  const recentTools = useMemo(
-    () => recentIds.map(id => TOOLS.find(tool => tool.id === id)).filter(Boolean),
-    [recentIds],
-  );
-
   const selectTool = useCallback((tool) => {
     setActiveTool(tool);
-    setShowPipeline(false);
     setShowTasks(false);
-    setRecentIds(current => {
-      const next = [tool.id, ...current.filter(id => id !== tool.id)].slice(0, 5);
-      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
-
-  const openPipeline = useCallback(() => {
-    setShowPipeline(true);
-    setShowTasks(false);
-    setActiveTool(null);
   }, []);
 
   const openTasks = useCallback(() => {
     setShowTasks(true);
-    setShowPipeline(false);
     setActiveTool(null);
   }, []);
 
-  const goHome = useCallback(() => {
-    setActiveTool(null);
-    setShowPipeline(false);
+  const returnToDefaultTool = useCallback(() => {
+    setActiveTool(DEFAULT_TOOL);
     setShowTasks(false);
   }, []);
 
@@ -86,12 +54,12 @@ export default function App() {
       }
       if (event.key === 'Escape') {
         if (showMessages) setShowMessages(false);
-        else if (activeTool || showPipeline || showTasks) goHome();
+        else if (showTasks) returnToDefaultTool();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTool, goHome, openTasks, showMessages, showPipeline, showTasks]);
+  }, [openTasks, returnToDefaultTool, showMessages, showTasks]);
 
   useEffect(() => {
     const element = shellRef.current;
@@ -127,19 +95,11 @@ export default function App() {
 
   const viewKey = showTasks
     ? 'tasks'
-    : showPipeline
-      ? 'pipeline'
-      : activeTool
-        ? `tool-${activeTool.id}`
-        : 'home';
+    : `tool-${activeTool?.id ?? DEFAULT_TOOL.id}`;
 
   const content = showTasks
-    ? <TaskCenter onClose={goHome} />
-    : showPipeline
-      ? <PipelinePanel onClose={goHome} onOpenTasks={openTasks} />
-      : activeTool
-        ? <Workspace tool={activeTool} onBack={goHome} onOpenTasks={openTasks} />
-        : <HomeScreen tools={filteredTools} recentTools={recentTools} onSelect={selectTool} />;
+    ? <TaskCenter onClose={returnToDefaultTool} />
+    : <Workspace tool={activeTool ?? DEFAULT_TOOL} onBack={returnToDefaultTool} onOpenTasks={openTasks} />;
 
   return (
     <div className="fc-root">
@@ -158,8 +118,7 @@ export default function App() {
             onSelect={selectTool}
             search={search}
             onSearch={setSearch}
-            onHome={goHome}
-            onPipeline={openPipeline}
+            onDefaultTool={returnToDefaultTool}
             onTasks={openTasks}
             showMessages={showMessages}
             onToggleMessages={() => setShowMessages(value => !value)}

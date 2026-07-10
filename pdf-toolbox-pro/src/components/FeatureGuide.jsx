@@ -4,42 +4,20 @@ import {
   CheckCircle2,
   CircleHelp,
   Download,
-  FileStack,
   Gauge,
-  Layers3,
   ListChecks,
   MousePointerClick,
-  Play,
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  Workflow,
   X,
 } from 'lucide-react';
 
 const GUIDES = {
-  workflow: {
-    eyebrow: 'PIPELINE GUIDE',
-    title: '用一条流水线处理整批 PDF',
-    summary: '把重复操作排成步骤链，多个文件只需配置一次。每个文件会按相同步骤依次处理，最后统一打包下载。',
-    accent: 'blue',
-    icon: Workflow,
-    steps: [
-      { icon: FileStack, title: '加入文件', text: '一次选择多个 PDF，也可以稍后继续追加。原文件不会被覆盖。' },
-      { icon: Layers3, title: '搭建步骤链', text: '从左侧添加旋转、水印、隐私清理或压缩，并拖动调整执行顺序。' },
-      { icon: Play, title: '后台运行', text: '点击运行后即可离开页面；任务中心会持续显示每个阶段的进度。' },
-      { icon: Download, title: '下载结果包', text: '完成后下载 ZIP，其中包含处理后的 PDF 与 workflow-report.json 报告。' },
-    ],
-    tips: [
-      '先做隐私清理，再添加水印和页码，可避免旧批注或脚本残留。',
-      '压缩通常放在最后一步，避免后续编辑再次放大文件。',
-      '大量文件建议先用 1 个样本验证步骤顺序，再运行整批任务。',
-    ],
-  },
   tasks: {
     eyebrow: 'TASK CENTER GUIDE',
     title: '任务中心是所有后台处理的控制台',
-    summary: 'OCR、压缩、工作流和格式转换都在隔离进程中执行。关闭工具页不会终止任务，结果会在服务器临时保留，并按隐私策略自动过期。',
+    summary: 'OCR、压缩和格式转换都在隔离进程中执行。关闭工具页不会终止任务，结果会在服务器临时保留，并按隐私策略自动过期。',
     accent: 'blue',
     icon: ListChecks,
     steps: [

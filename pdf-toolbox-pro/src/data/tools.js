@@ -436,18 +436,6 @@ export const TOOLS = [
     "c": 5
   },
   {
-    "id": "batchWorkflow",
-    "prefix": "jobs",
-    "name": "批量工作流",
-    "desc": "多文件复用同一处理链",
-    "icon": "",
-    "cat": "效率工具",
-    "ep": "workflow",
-    "async": true,
-    "multi": true,
-    "c": 6
-  },
-  {
     "id": "removeBlanks",
     "prefix": "misc",
     "name": "去空白页",

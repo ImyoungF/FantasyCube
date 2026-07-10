@@ -19,7 +19,6 @@ from utils import current_owner_id, get_files, internal_error
 
 jobs_bp = Blueprint("jobs", __name__)
 MAX_JSON_FORM_BYTES = 1 * 1024 * 1024
-MAX_WORKFLOW_STEPS = 50
 MAX_PAGE_EDIT_ITEMS = 5_000
 JOB_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 
@@ -120,34 +119,6 @@ def _json_form(name: str, default):
         raise ValueError(f"{name} is not valid JSON") from exc
 
 
-def _validate_workflow_steps(steps) -> list[dict]:
-    if not isinstance(steps, list) or not steps:
-        raise ValueError("workflow requires at least one step")
-    if len(steps) > MAX_WORKFLOW_STEPS:
-        raise ValueError(f"workflow supports at most {MAX_WORKFLOW_STEPS} steps")
-    allowed = {"rotate", "remove_blanks", "page_numbers", "watermark", "privacy_clean", "compress"}
-    for step in steps:
-        if not isinstance(step, dict) or str(step.get("type", "")) not in allowed:
-            raise ValueError("workflow contains an unsupported step")
-        if "params" in step and not isinstance(step["params"], dict):
-            raise ValueError("workflow step parameters must be objects")
-    return steps
-
-
-@jobs_bp.route("/api/v1/jobs/workflow", methods=["POST"])
-def create_workflow_job():
-    files, error, status = get_files()
-    if error:
-        return _error(error, status)
-    try:
-        steps = _validate_workflow_steps(_json_form("steps", []))
-        return jsonify(create_multi_job(files, "workflow", {"steps": steps}, owner_id=current_owner_id())), 202
-    except ValueError as exc:
-        return _error(str(exc))
-    except Exception:
-        return internal_error("unable to create workflow job")
-
-
 @jobs_bp.route("/api/v1/jobs/privacy-clean", methods=["POST"])
 def create_privacy_clean_job():
     return _create(
@@ -234,7 +205,6 @@ def create_job_generic():
         "privacy_clean": create_privacy_clean_job,
         "pdfa": create_pdfa_job,
         "office_convert": create_office_convert_job,
-        "workflow": create_workflow_job,
         "page_edit": create_page_edit_job,
     }
     handler = handlers.get(operation)
