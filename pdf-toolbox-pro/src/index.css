@@ -1989,3 +1989,154 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     -webkit-backdrop-filter: none;
   }
 }
+
+/* Apple-inspired application reconstruction: quiet hierarchy, material depth, and useful motion. */
+:root {
+  --canvas: #f4f6f9;
+  --canvas-strong: #ffffff;
+  --ink: #1d1d1f;
+  --ink-80: #303038;
+  --ink-60: #6e6e73;
+  --ink-48: #86868b;
+  --hairline: rgba(60, 60, 67, .18);
+  --glass-border: rgba(60, 60, 67, .16);
+  --liquid-glass-stroke: rgba(60, 60, 67, .13);
+  --liquid-glass-shadow: 0 18px 48px rgba(25, 32, 45, .10), 0 2px 8px rgba(25, 32, 45, .05);
+  --liquid-glass-blur: blur(28px) saturate(165%);
+}
+
+html { letter-spacing: 0; }
+
+.fc-app-shell {
+  background:
+    radial-gradient(circle at 84% 5%, rgba(107, 160, 234, .16), transparent 27%),
+    radial-gradient(circle at 38% 0%, rgba(255, 255, 255, .92), transparent 34%),
+    linear-gradient(180deg, #f8f9fb 0%, #eef1f6 100%);
+}
+
+.fc-ambient__mesh { opacity: .18; background-size: 52px 52px; }
+.fc-ambient__pointer { opacity: .42; filter: blur(22px); }
+
+.fc-sidebar {
+  width: 288px;
+  flex-basis: 288px;
+  border-right-color: rgba(60, 60, 67, .14);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.78), rgba(244,246,250,.56)),
+    rgba(245,247,251,.62);
+  box-shadow: inset -1px 0 rgba(255,255,255,.72), 12px 0 38px rgba(27,34,47,.055);
+}
+
+.fc-sidebar.is-collapsed { width: 88px; flex-basis: 88px; }
+.sidebar-head { padding: 28px 16px 14px; }
+.sidebar-head::before { opacity: .88; }
+.sidebar-actions { gap: 7px; padding: 0 14px 14px; }
+.sidebar-action, .sidebar-home-link { min-height: 38px; border-radius: 10px; }
+.sidebar-action:hover, .sidebar-home-link:hover, .sidebar-tool:hover { transform: translateX(2px); }
+.sidebar-nav { padding: 0 14px 14px; }
+.sidebar-tool { min-height: 40px; border-radius: 10px; }
+.sidebar-group { margin-top: 18px; }
+.sidebar-group__label { padding: 0 9px 7px; color: var(--ink-48); letter-spacing: .04em; }
+.sidebar-search-wrap { margin: 0 14px 8px; }
+.sidebar-foot { padding: 12px 14px 16px; }
+
+/* Decorative pieces must stay out of flex layout. */
+.home-hero > .home-hero__grid,
+.home-hero > .home-orb {
+  position: absolute;
+  z-index: -1;
+}
+
+.home-hero > .home-hero__content { position: relative; z-index: 1; }
+.home-screen { background: transparent; }
+.home-motion-bg { opacity: .58; }
+.home-motion-bg__grid { opacity: .22; animation-duration: 48s; }
+.home-motion-bg__aurora { filter: blur(52px); opacity: .33; }
+.home-motion-bg__aurora--blue { animation-duration: 24s; }
+.home-motion-bg__aurora--cyan { animation-duration: 27s; }
+
+.home-hero {
+  min-height: 530px;
+  padding: 72px clamp(36px, 6vw, 88px) 62px;
+  border-bottom-color: rgba(60, 60, 67, .12);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.62), rgba(247,249,253,.30)),
+    rgba(255,255,255,.24);
+}
+
+.home-hero__content {
+  max-width: 1280px;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 370px);
+  gap: clamp(28px, 4vw, 64px);
+}
+
+.home-hero__copy { max-width: 680px; }
+.home-hero__copy::before { width: 4px; height: 96px; left: -19px; top: 2px; opacity: .72; }
+.home-hero h1 {
+  max-width: 650px;
+  font-size: 60px;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0;
+}
+.home-hero__copy > p { max-width: 560px; font-size: 16px; line-height: 1.7; }
+.home-hero__actions { gap: 10px; }
+.home-hero__actions .fc-button { min-height: 46px; border-radius: 12px; }
+
+.showcase-card { width: 100%; min-height: 366px; border-radius: 20px; }
+.showcase-card__preview { height: 132px; margin: 22px 0 16px; }
+.showcase-card:hover { transform: translateY(-3px) rotateX(var(--showcase-rx)) rotateY(var(--showcase-ry)); }
+
+.tool-gallery { max-width: 1480px; padding-top: 64px; }
+.tool-gallery__head h2 { font-size: 34px; font-weight: 700; letter-spacing: 0; }
+.section-eyebrow { letter-spacing: .1em; }
+.category-pills { padding: 5px; border-radius: 14px; }
+.category-pills button { border-radius: 10px; }
+.tool-section { margin-top: 48px; }
+.tool-grid { grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 14px; }
+.tool-card { min-height: 132px; padding: 18px; border-radius: 16px; }
+.tool-card:hover { transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-3px); }
+.tool-card__icon { width: 44px; height: 44px; border-radius: 13px; }
+.tool-card__copy strong { font-size: 14px; font-weight: 700; }
+
+.workspace-shell, .task-center, .visual-suite {
+  background: linear-gradient(180deg, rgba(250,251,253,.76), rgba(239,242,247,.94));
+}
+.workspace-topbar { min-height: 72px; padding: 13px 26px; }
+.workspace-body, .task-center__body, .visual-body { padding-top: 34px; }
+.workspace-dropzone, .visual-dropzone, .hero-dropzone, .fc-upload-prompt { border-radius: 18px; }
+.workspace-files, .workspace-params, .suite-panel { border-radius: 16px; }
+.workspace-run { min-height: 50px; border-radius: 13px; }
+
+@media (max-width: 1160px) {
+  .home-hero { min-height: 490px; padding-top: 58px; padding-bottom: 54px; }
+  .home-hero__content { grid-template-columns: minmax(0, 1fr) 330px; gap: 28px; }
+  .home-hero h1 { font-size: 52px; }
+  .showcase-card { min-height: 350px; }
+}
+
+@media (max-width: 1380px) {
+  .tool-gallery__head { align-items: flex-start; flex-direction: column; gap: 18px; }
+  .category-pills { max-width: none; justify-content: flex-start; }
+}
+
+@media (max-width: 920px) {
+  .home-hero__content { grid-template-columns: 1fr; }
+  .showcase-wrap { display: none; }
+  .home-hero h1 { font-size: 50px; }
+}
+
+@media (max-width: 760px) {
+  .fc-sidebar { width: 78px; flex-basis: 78px; }
+  .home-hero { min-height: 500px; padding: 58px 26px 52px; }
+  .home-hero h1 { font-size: 42px; line-height: 1.16; }
+  .home-hero__copy::before { top: -17px; left: 0; width: 54px; height: 3px; }
+  .home-hero__copy > p { font-size: 15px; }
+  .tool-gallery { padding: 52px 20px 66px; }
+  .tool-gallery__head h2 { font-size: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-motion-bg__grid, .home-motion-bg__aurora { animation: none !important; }
+  .tool-card:hover, .showcase-card:hover, .workspace-dropzone:hover, .visual-dropzone:hover, .hero-dropzone:hover, .fc-upload-prompt:hover { transform: none; }
+}

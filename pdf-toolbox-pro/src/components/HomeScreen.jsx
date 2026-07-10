@@ -6,21 +6,6 @@ import ShowcaseCard from './ShowcaseCard';
 
 const THEME_ACCENT = 'var(--blue)';
 
-const BACKGROUND_PARTICLES = [
-  { x: '8%', y: '18%', size: '4px', duration: '17s', delay: '-3s', drift: '34px' },
-  { x: '15%', y: '76%', size: '6px', duration: '23s', delay: '-12s', drift: '-22px' },
-  { x: '24%', y: '42%', size: '3px', duration: '19s', delay: '-8s', drift: '18px' },
-  { x: '34%', y: '87%', size: '5px', duration: '25s', delay: '-17s', drift: '42px' },
-  { x: '43%', y: '25%', size: '4px', duration: '21s', delay: '-6s', drift: '-31px' },
-  { x: '52%', y: '68%', size: '7px', duration: '28s', delay: '-20s', drift: '28px' },
-  { x: '61%', y: '12%', size: '3px', duration: '18s', delay: '-11s', drift: '-18px' },
-  { x: '69%', y: '81%', size: '5px', duration: '24s', delay: '-15s', drift: '37px' },
-  { x: '76%', y: '36%', size: '4px', duration: '20s', delay: '-4s', drift: '-26px' },
-  { x: '84%', y: '63%', size: '6px', duration: '27s', delay: '-19s', drift: '24px' },
-  { x: '91%', y: '20%', size: '3px', duration: '22s', delay: '-9s', drift: '-35px' },
-  { x: '95%', y: '88%', size: '5px', duration: '26s', delay: '-14s', drift: '19px' },
-];
-
 function ToolCard({ tool, onClick, order = 0 }) {
   const onPointerMove = event => {
     const card = event.currentTarget;
@@ -104,28 +89,7 @@ export default function HomeScreen({ tools, recentTools = [], onSelect }) {
       <div className="home-motion-bg" aria-hidden="true">
         <span className="home-motion-bg__grid" />
         <span className="home-motion-bg__aurora home-motion-bg__aurora--blue" />
-        <span className="home-motion-bg__aurora home-motion-bg__aurora--violet" />
         <span className="home-motion-bg__aurora home-motion-bg__aurora--cyan" />
-        <span className="home-motion-bg__beam home-motion-bg__beam--one" />
-        <span className="home-motion-bg__beam home-motion-bg__beam--two" />
-        <span className="home-motion-bg__orbit home-motion-bg__orbit--one" />
-        <span className="home-motion-bg__orbit home-motion-bg__orbit--two" />
-        <span className="home-motion-bg__scan" />
-        <span className="home-motion-bg__particles">
-          {BACKGROUND_PARTICLES.map((particle, index) => (
-            <i
-              key={index}
-              style={{
-                '--particle-x': particle.x,
-                '--particle-y': particle.y,
-                '--particle-size': particle.size,
-                '--particle-duration': particle.duration,
-                '--particle-delay': particle.delay,
-                '--particle-drift': particle.drift,
-              }}
-            />
-          ))}
-        </span>
       </div>
 
       <header className="home-hero">
