@@ -1725,3 +1725,267 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .home-hero__copy::before { left: 0; top: -18px; width: 62px; height: 4px; }
   .category-pills { justify-content: flex-start; }
 }
+
+/* Liquid Glass material experiment: optical edge, refracted color, readable translucency. */
+:root {
+  --liquid-glass-fill: linear-gradient(
+      135deg,
+      rgba(255,255,255,.72) 0%,
+      rgba(255,255,255,.36) 42%,
+      rgba(233,242,255,.46) 100%
+    );
+  --liquid-glass-edge: rgba(255,255,255,.72);
+  --liquid-glass-stroke: rgba(73,102,143,.14);
+  --liquid-glass-shadow: 0 22px 58px rgba(28,43,68,.13), 0 3px 12px rgba(28,43,68,.055);
+  --liquid-glass-inner: inset 0 1px rgba(255,255,255,.82), inset 0 -1px rgba(74,98,137,.08);
+  --liquid-glass-blur: blur(34px) saturate(190%) contrast(1.04);
+}
+
+.fc-sidebar,
+.home-hero,
+.showcase-card,
+.tool-card,
+.recent-tools,
+.category-pills,
+.workspace-topbar,
+.workspace-files,
+.workspace-params,
+.suite-panel,
+.workspace-dropzone,
+.visual-dropzone,
+.hero-dropzone,
+.fc-upload-prompt,
+.task-summary button,
+.task-card,
+.message-panel,
+.auth-gate__card {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--liquid-glass-stroke);
+  background:
+    var(--liquid-glass-fill),
+    radial-gradient(circle at 18% 0%, rgba(255,255,255,.74), transparent 38%),
+    radial-gradient(circle at 100% 16%, rgba(111,174,255,.12), transparent 34%),
+    rgba(255,255,255,.42);
+  box-shadow: var(--liquid-glass-inner), var(--liquid-glass-shadow);
+  backdrop-filter: var(--liquid-glass-blur);
+  -webkit-backdrop-filter: var(--liquid-glass-blur);
+}
+
+.fc-sidebar::before,
+.home-hero::before,
+.showcase-card::before,
+.tool-card::before,
+.recent-tools::before,
+.category-pills::before,
+.workspace-topbar::before,
+.workspace-files::before,
+.workspace-params::before,
+.suite-panel::before,
+.workspace-dropzone::before,
+.visual-dropzone::before,
+.hero-dropzone::before,
+.fc-upload-prompt::before,
+.task-summary button::before,
+.task-card::before,
+.message-panel::before,
+.auth-gate__card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.62), transparent 24%, rgba(255,255,255,.16) 48%, transparent 72%),
+    radial-gradient(circle at var(--spot-x, 58%) var(--spot-y, 0%), rgba(255,255,255,.48), transparent 30%);
+  opacity: .72;
+  mix-blend-mode: screen;
+}
+
+.showcase-card::after,
+.tool-card::after,
+.workspace-dropzone::after,
+.visual-dropzone::after,
+.hero-dropzone::after,
+.fc-upload-prompt::after,
+.task-summary button::after,
+.task-card::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border: 1px solid rgba(255,255,255,.46);
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.20);
+  pointer-events: none;
+}
+
+.fc-sidebar > *,
+.home-hero > *,
+.showcase-card > *,
+.tool-card > *,
+.recent-tools > *,
+.category-pills > *,
+.workspace-topbar > *,
+.workspace-files > *,
+.workspace-params > *,
+.suite-panel > *,
+.workspace-dropzone > *,
+.visual-dropzone > *,
+.hero-dropzone > *,
+.fc-upload-prompt > *,
+.task-summary button > *,
+.task-card > *,
+.message-panel > *,
+.auth-gate__card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.fc-sidebar {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.66), rgba(244,248,255,.40)),
+    radial-gradient(circle at 0% 20%, rgba(255,255,255,.55), transparent 33%),
+    rgba(247,250,255,.48);
+  box-shadow:
+    inset -1px 0 rgba(255,255,255,.58),
+    inset 1px 0 rgba(255,255,255,.48),
+    14px 0 46px rgba(27,43,70,.07);
+}
+
+.home-hero {
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.58), rgba(241,247,255,.36)),
+    radial-gradient(circle at 64% 18%, rgba(103,169,248,.13), transparent 34%),
+    rgba(255,255,255,.32);
+}
+
+.tool-card,
+.task-summary button,
+.task-card {
+  border-color: rgba(73,102,143,.12);
+  transform-style: preserve-3d;
+}
+
+.tool-card:hover,
+.task-summary button:hover,
+.task-card:hover {
+  border-color: rgba(23,105,224,.20);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.82), rgba(242,248,255,.54)),
+    radial-gradient(circle at var(--spot-x, 50%) var(--spot-y, 0%), rgba(255,255,255,.76), transparent 34%),
+    rgba(255,255,255,.58);
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.92),
+    inset 0 -1px rgba(74,98,137,.08),
+    0 28px 68px rgba(28,64,118,.16),
+    0 0 0 1px rgba(255,255,255,.38);
+}
+
+.tool-card__spot,
+.showcase-card__glow {
+  filter: blur(2px);
+  opacity: .55;
+  mix-blend-mode: screen;
+}
+
+.tool-card__icon,
+.workspace-topbar__icon,
+.showcase-card__logo,
+.sidebar-tool__icon,
+.workspace-dropzone__icon,
+.visual-dropzone__icon {
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.78), rgba(226,240,255,.48)),
+    radial-gradient(circle at 30% 18%, rgba(255,255,255,.72), transparent 42%);
+  border-color: rgba(255,255,255,.54);
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.86),
+    inset 0 -1px rgba(34,87,151,.10),
+    0 11px 26px rgba(25,75,145,.12);
+}
+
+.showcase-windowbar span {
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.55),
+    inset 0 -1px rgba(0,0,0,.12),
+    0 1px 3px rgba(25,38,62,.16);
+}
+
+.workspace-topbar,
+.message-panel {
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.84),
+    0 12px 34px rgba(29,45,70,.07);
+}
+
+.fc-button,
+.sidebar-action,
+.sidebar-home-link,
+.sidebar-tool,
+.category-pills button,
+.recent-tools__list button,
+.workspace-run,
+.hero-dropzone > button {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.70), rgba(243,248,255,.44)),
+    rgba(255,255,255,.38);
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.78),
+    inset 0 -1px rgba(71,91,124,.08),
+    0 7px 18px rgba(27,43,70,.045);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+}
+
+.fc-button--primary,
+.sidebar-action.is-primary,
+.workspace-run,
+.cover-enter {
+  background:
+    linear-gradient(135deg, rgba(15,93,210,.92), rgba(55,132,246,.88) 58%, rgba(117,165,243,.76)),
+    radial-gradient(circle at 30% 0%, rgba(255,255,255,.30), transparent 38%);
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.36),
+    inset 0 -1px rgba(3,48,123,.28),
+    0 16px 34px rgba(23,105,224,.26);
+}
+
+.sidebar-search,
+.workspace-field input:not([type="color"]),
+.workspace-field select,
+.auth-gate__card input {
+  background: rgba(255,255,255,.54);
+  border-color: rgba(73,102,143,.13);
+  box-shadow:
+    inset 0 1px 2px rgba(31,45,70,.05),
+    inset 0 0 0 1px rgba(255,255,255,.32);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .fc-sidebar,
+  .home-hero,
+  .showcase-card,
+  .tool-card,
+  .recent-tools,
+  .category-pills,
+  .workspace-topbar,
+  .workspace-files,
+  .workspace-params,
+  .suite-panel,
+  .workspace-dropzone,
+  .visual-dropzone,
+  .hero-dropzone,
+  .fc-upload-prompt,
+  .task-summary button,
+  .task-card,
+  .message-panel,
+  .auth-gate__card {
+    background: rgba(255,255,255,.92);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
