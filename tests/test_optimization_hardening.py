@@ -101,15 +101,15 @@ def test_saved_job_upload_is_private(tmp_path):
     resolved = destination.resolve()
     assert tmp_path.resolve() in resolved.parents
 
+    # POSIX: owner-only file permissions
+    if os.name == "posix":
+        assert stat.S_IMODE(destination.stat().st_mode) == 0o600
+
     # Cleanup: parent directory can be pruned
     parent = destination.parent
     assert parent.is_dir()
     shutil.rmtree(str(parent), ignore_errors=True)
     assert not destination.exists()
-
-    # POSIX: owner-only file permissions
-    if os.name == "posix":
-        assert stat.S_IMODE(destination.stat().st_mode) == 0o600
 
 
 def test_capacity_rejects_full_queue(monkeypatch):

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import hmac
+import html
 import os
 import sqlite3
 from pathlib import Path
 
 from flask import Blueprint, abort, jsonify, request, send_from_directory
 
-from utils import APP_DATA_DIR, internal_error
+from utils import APP_DATA_DIR, internal_error, supplied_bearer_token
 
 system_bp = Blueprint("system", __name__)
 STATIC_DIR = (Path(__file__).resolve().parent.parent / "static").resolve()
@@ -43,7 +44,7 @@ _init_message_db()
 @system_bp.route("/health", methods=["GET"])
 @system_bp.route("/api/v1/health", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "version": "1.0.2", "tools": 27, "background_jobs": True})
+    return jsonify({"status": "ok", "version": "1.0.0", "tools": 27, "background_jobs": True})
 
 
 @system_bp.route("/api/messages", methods=["GET"])
@@ -87,12 +88,10 @@ def post_message():
 
 @system_bp.route("/api/messages/<int:msg_id>", methods=["DELETE"])
 def delete_message(msg_id: int):
-    admin_token = os.environ.get("FANTASYCUBE_ADMIN_TOKEN") or os.environ.get("FANTASYCUBE_API_TOKEN", "")
+    admin_token = os.environ.get("FANTASYCUBE_ADMIN_TOKEN", "")
     if admin_token:
-        supplied = request.headers.get("Authorization", "")
-        expected = f"Bearer {admin_token}"
-        if not hmac.compare_digest(supplied, expected):
-            return jsonify({"error": "unauthorized"}), 401
+        if not hmac.compare_digest(supplied_bearer_token(), admin_token):
+            return jsonify({"error": "administrator authentication required"}), 403
     elif request.remote_addr not in {"127.0.0.1", "::1"}:
         return jsonify({"error": "message deletion is local-only"}), 403
     try:
@@ -108,6 +107,26 @@ def delete_message(msg_id: int):
 @system_bp.route("/", methods=["GET"])
 def serve_root():
     return send_from_directory(STATIC_DIR, "index.html")
+
+
+@system_bp.route("/privacy", methods=["GET"])
+def privacy_policy():
+    return send_from_directory(STATIC_DIR, "privacy.html")
+
+
+@system_bp.route("/terms", methods=["GET"])
+def terms_of_service():
+    return send_from_directory(STATIC_DIR, "terms.html")
+
+
+@system_bp.route("/robots.txt", methods=["GET"])
+def robots_txt():
+    return send_from_directory(STATIC_DIR, "robots.txt")
+
+
+@system_bp.route("/sitemap.xml", methods=["GET"])
+def sitemap_xml():
+    return send_from_directory(STATIC_DIR, "sitemap.xml")
 
 
 @system_bp.route("/<path:path>", methods=["GET"])
@@ -158,7 +177,7 @@ def api_docs():
         {"cat": "系统", "method": "GET", "path": "/health", "desc": "服务器健康检查", "params": "无"},
         {"cat": "系统", "method": "POST", "path": "/api/v1/jobs", "desc": "统一创建后台任务", "params": "operation, fileInput, 任务参数"},
         {"cat": "系统", "method": "GET", "path": "/api/v1/jobs", "desc": "任务列表与进度", "params": "limit"},
-        {"cat": "系统", "method": "GET", "path": "/api/v1/jobs/capabilities", "desc": "本机 OCR、压缩、修复、PDF/A 和 LibreOffice 引擎能力", "params": "无"},
+        {"cat": "系统", "method": "GET", "path": "/api/v1/jobs/capabilities", "desc": "查询服务器 OCR、压缩、修复、PDF/A 和 LibreOffice 引擎能力", "params": "无"},
         {"cat": "系统", "method": "GET", "path": "/api/v1/jobs/{id}", "desc": "查询单个任务", "params": "无"},
         {"cat": "系统", "method": "POST", "path": "/api/v1/jobs/{id}/cancel", "desc": "取消任务", "params": "无"},
         {"cat": "系统", "method": "POST", "path": "/api/v1/jobs/{id}/retry", "desc": "重试失败或取消的任务", "params": "无"},
@@ -185,8 +204,9 @@ def api_docs():
             mc = {"GET": "#22c55e", "POST": "#3b82f6"}.get(ep["method"], "#6b7280")
             rows.append(f'<tr><td><span class="method" style="background:{mc}">{ep["method"]}</span></td><td><code>{ep["path"]}</code></td><td>{ep["desc"]}</td><td><code class="params">{ep["params"]}</code></td></tr>')
     rows_html = "".join(rows)
-    
-    html = """<!DOCTYPE html>
+    base_url = html.escape(request.host_url.rstrip("/"), quote=True)
+
+    page_html = """<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -214,15 +234,15 @@ code.params{background:#fef3c7;color:#92400e;font-size:11px}
 </style>
 </head>
 <body>
-<div class="header"><h1>FantasyCube API 文档</h1><p>27 tools - Local-first PDF processing API</p></div>
+<div class="header"><h1>FantasyCube API 文档</h1><p>27 tools - authenticated PDF processing API</p></div>
 <div class="container">
-<p class="endpoint-count">共 """ + str(len(endpoints)) + """ 个接口 - Base URL: <code>http://localhost:8082</code></p>
+<p class="endpoint-count">共 """ + str(len(endpoints)) + """ 个接口 - Base URL: <code>""" + base_url + """</code></p>
 <table><thead><tr><th>Method</th><th>Endpoint</th><th>Description</th><th>Parameters</th></tr></thead><tbody>""" + rows_html + """</tbody></table>
-<div class="footer">FantasyCube v1.0.2 - Local-first processing; network exposure requires explicit authentication</div>
+	<div class="footer">FantasyCube v1.0.0 - authenticated processing with anonymous session isolation</div>
 </div>
 </body>
 </html>"""
-    return html
+    return page_html
 
 
 

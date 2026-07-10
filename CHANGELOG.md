@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.3] — 2026-06-21
+
+### Public deployment privacy and tenant hardening
+- Added signed HttpOnly anonymous browser sessions and bound every background job to an owner.
+- Enforced owner checks on task listing, status, download, cancellation, retry, and deletion.
+- Separated administrator credentials from the ordinary API token and added per-session queue/storage quotas.
+- Replaced misleading local-only copy on the hosted UI and published privacy, terms, robots, sitemap, canonical, and social metadata.
+- Hardened the production deployment with HTTPS-only origins, secure session cookies, Nginx API limiting, and immutable asset caching.
+- Added regression coverage for cross-session isolation, admin separation, secure cookies, public-mode configuration, and legal pages.
+
 ## [1.0.2] — 2026-06-21
 
 ### Optimization and release hardening

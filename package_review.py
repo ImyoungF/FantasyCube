@@ -11,7 +11,7 @@ from pathlib import Path
 import stat
 import zipfile
 
-VERSION = "1.0.2"
+VERSION = "1.0.0"
 PACKAGE_DIR = f"FantasyCube-{VERSION}"
 ZIP_EPOCH_MIN = 315532800  # 1980-01-01, the earliest timestamp supported by ZIP.
 
@@ -25,6 +25,7 @@ EXCLUDE_DIR_NAMES = {
     "build",
     "dist",
     "htmlcov",
+    "integration",
     "instance",
     "logs",
     "node_modules",
@@ -140,8 +141,8 @@ def _zip_datetime(epoch: int) -> tuple[int, int, int, int, int, int]:
 
 
 def _mode_for(path: Path) -> int:
-    executable = bool(path.stat().st_mode & stat.S_IXUSR) or path.suffix.lower() == ".sh"
-    return 0o755 if executable else 0o644
+    """Return a fixed archive mode independent of the source filesystem."""
+    return 0o755 if path.suffix.lower() == ".sh" else 0o644
 
 
 def _zip_info(name: str, epoch: int, mode: int = 0o644) -> zipfile.ZipInfo:

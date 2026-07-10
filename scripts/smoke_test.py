@@ -112,7 +112,7 @@ def main() -> int:
                     time.sleep(0.2)
             if health is None:
                 raise TimeoutError("server did not become healthy")
-            if health.get("status") != "ok" or health.get("version") != "1.0.2":
+            if health.get("status") != "ok" or health.get("version") != "1.0.0":
                 raise AssertionError(f"unexpected health response: {health}")
 
             payload, content_type = _multipart(
@@ -131,7 +131,7 @@ def main() -> int:
             reader = PdfReader(io.BytesIO(merged))
             if len(reader.pages) != 2:
                 raise AssertionError(f"expected 2 merged pages, got {len(reader.pages)}")
-            print(f"Smoke test passed: health 1.0.2, merged {len(reader.pages)} pages")
+            print(f"Smoke test passed: health 1.0.0, merged {len(reader.pages)} pages")
             return 0
         finally:
             _terminate(process)

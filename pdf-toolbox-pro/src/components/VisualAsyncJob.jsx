@@ -65,7 +65,7 @@ export default function VisualAsyncJob({ operation, onBack, onOpenTasks }) {
             getInputProps={getInputProps}
             isDragActive={isDragActive}
             title={operation === 'ocr' ? '拖入 PDF 开始 OCR' : '拖入 PDF 开始修复'}
-            subtitle="文件会在隔离任务中处理，不会上传云端"
+            subtitle="文件会上传至当前服务的隔离任务中处理"
             buttonLabel="选择 PDF"
           />
         ) : (

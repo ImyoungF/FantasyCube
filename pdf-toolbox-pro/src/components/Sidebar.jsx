@@ -163,19 +163,19 @@ export default function Sidebar({
       </nav>
 
       <div className="sidebar-foot">
-        <div className="sidebar-local-status" title="文件仅在本机处理">
+        <div className="sidebar-local-status" title="在线站点会上传服务器临时处理">
           <span className="sidebar-local-status__icon"><ShieldCheck size={16} /></span>
           {!collapsed && (
             <span>
-              <strong>本地处理</strong>
-              <small>文件不会上传云端</small>
+              <strong>会话隔离</strong>
+              <small>服务器临时处理并自动过期</small>
             </span>
           )}
         </div>
         {!collapsed && (
           <div className="sidebar-version">
             <Sparkles size={13} />
-            <span>v1.0.2 · Complete Edition</span>
+            <span>v1.0.0 · Public Hardening</span>
           </div>
         )}
       </div>

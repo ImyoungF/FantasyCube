@@ -59,10 +59,10 @@ export default function Cover({ onEnter, leaving }) {
           <span>进入工作台</span><ArrowRight size={18} />
           <i aria-hidden="true" />
         </button>
-        <div className="cover-key-hint"><ShieldCheck size={13} /> 本地处理 · <kbd>Enter</kbd> 开始</div>
+        <div className="cover-key-hint"><ShieldCheck size={13} /> 会话隔离 · <kbd>Enter</kbd> 开始</div>
       </main>
 
-      <footer className="cover-footer">FantasyCube 1.0.2</footer>
+      <footer className="cover-footer">FantasyCube 1.0.0</footer>
     </div>
   );
 }

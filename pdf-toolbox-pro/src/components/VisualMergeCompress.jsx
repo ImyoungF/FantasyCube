@@ -207,7 +207,7 @@ export function VisualCompress({ onBack, onOpenTasks }) {
                 isDragActive={isDragActive}
                 activeTitle="松开开始分析"
                 title="拖入一个 PDF"
-                subtitle="或点击选择文件，文件仅在本机处理"
+                subtitle="或点击选择文件，文件将发送至当前 FantasyCube 服务处理"
                 buttonLabel="选择 PDF"
                 className="compress-dropzone"
               />

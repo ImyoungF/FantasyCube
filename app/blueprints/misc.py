@@ -90,7 +90,7 @@ def compress_pdf():
             )
             response.headers["X-Compression-Savings"] = str(report["savings_percent"])
             response.headers["X-Visual-Quality"] = str(report["visual_score"])
-            response.headers["X-Compression-Engine"] = report["engine"]
+            response.headers["X-Compression-Engine"] = str(report["engine"]).encode("ascii", "ignore").decode().strip() or "compression"
             return response
     except ValueError as exc:
         return _error(str(exc))

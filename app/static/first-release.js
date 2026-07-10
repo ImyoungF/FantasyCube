@@ -96,7 +96,7 @@
               </div>
             </div>
 
-            <div id="fc-capability-note" class="fc-note">正在检测本地处理引擎…</div>
+            <div id="fc-capability-note" class="fc-note">正在检测服务端处理引擎…</div>
             <button class="fc-primary" type="submit">创建任务</button>
             <div id="fc-form-error" class="fc-error" hidden></div>
           </form>

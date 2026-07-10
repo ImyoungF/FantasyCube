@@ -77,107 +77,138 @@ python scripts/verify_release.py --install-frontend --online-audit
 python scripts/verify_release.py --install-frontend
 ```
 
-预期结果必须全部满足：
+必须满足：
 
 - Python compile：通过
+- pytest：`51 passed` 或更多，失败为 0
+- Ruff：通过
+- Bandit：Medium/High 为 0
 - ESLint：通过
-- Vite build：通过，约 1802 个模块
-- pytest：`46 passed`
-- Ruff：`All checks passed!`
-- Bandit：无 Medium/High
-- `bash -n deploy/deploy.sh`：通过（有 Bash 的平台）
-- 真实服务 smoke test：`health 1.0.2, merged 2 pages`
-- 两次源码打包 SHA-256 完全相同
+- Vite build：通过
+- `bash -n deploy/deploy.sh`：通过（平台有 Bash 时）
+- smoke test：health 返回 `1.0.0`，PDF 合并 2 页
+- 两次源码包 SHA-256 一致
 - `package_review.py --verify`：通过
-- 在线审计启用时：`npm audit` 不得有 high/critical
+- 在线审计启用时，npm high/critical 为 0
 
-## 4. 单独复核关键安全行为
+Windows 测试不得整项跳过。只允许把 POSIX mode-bit 断言放入 `if os.name == "posix"`，LibreOffice 单元测试必须 mock 进程边界而不是依赖 Unix shebang。
 
-### 非回环地址必须有 Token
+## 4. 公网安全行为复核
 
-```bash
-FANTASYCUBE_HOST=0.0.0.0 FANTASYCUBE_API_TOKEN= python app/server.py
-```
+### 公网模式必须配置独立密钥
 
-该命令必须拒绝启动。
-
-### 本机模式正常启动
+以下命令必须拒绝启动：
 
 ```bash
-FANTASYCUBE_HOST=127.0.0.1 PORT=8082 python app/server.py
+FANTASYCUBE_PUBLIC_MODE=1 \
+FANTASYCUBE_HOST=0.0.0.0 \
+FANTASYCUBE_API_TOKEN='replace-with-24-random-characters' \
+FANTASYCUBE_SESSION_SECRET='' \
+python app/server.py
 ```
 
-访问：
+配置不同的三类凭据后才能启动：
+
+```bash
+FANTASYCUBE_PUBLIC_MODE=1 \
+FANTASYCUBE_HOST=0.0.0.0 \
+FANTASYCUBE_API_TOKEN='<user-api-token>' \
+FANTASYCUBE_ADMIN_TOKEN='<different-admin-token>' \
+FANTASYCUBE_SESSION_SECRET='<at-least-32-random-characters>' \
+FANTASYCUBE_SESSION_COOKIE_SECURE=1 \
+python app/server.py
+```
+
+不得复用用户 API Token 作为管理员 Token。
+
+### 匿名会话隔离
+
+使用两个独立 cookie jar：
+
+1. 会话 A 创建任务。
+2. 会话 B 查询 A 的任务 ID、下载、取消、重试、删除。
+3. B 的所有操作必须返回 404，任务列表不得出现 A 的任务。
+4. Cookie 必须带 `HttpOnly`、`SameSite=Lax`；生产 HTTPS 必须带 `Secure`。
+
+### 管理员权限分离
+
+- 用户 API Token 调用留言删除接口必须返回 403。
+- 只有独立管理员 Token 才能删除。
+- 公网 Nginx 不得把管理员 Token 自动注入普通请求。
+
+### 法律与文案
+
+确认以下页面可访问：
 
 ```text
-http://127.0.0.1:8082/api/v1/health
+/privacy
+/terms
+/robots.txt
+/sitemap.xml
+/api/docs
 ```
 
-必须返回版本 `1.0.2`。
+线上界面不得出现“文件不会上传云端”“全部在本机完成”等与远程处理冲突的承诺。隐私页必须明确文件会上传服务器临时处理、默认保留期限和会话隔离方式。
 
-### Docker 直接运行
+## 5. Docker 与生产部署
 
-仅当 Docker 可用时执行：
+Docker 可用时：
 
 ```bash
-docker build -t fantasycube:1.0.2 .
-docker volume create fantasycube-data
+docker build -t fantasycube:1.0.0 .
 docker run --rm -p 8082:8082 \
-  -e FANTASYCUBE_API_TOKEN='replace-with-at-least-24-random-characters' \
-  -v fantasycube-data:/data \
-  fantasycube:1.0.2
+  -e FANTASYCUBE_PUBLIC_MODE=1 \
+  -e FANTASYCUBE_API_TOKEN='<user-api-token>' \
+  -e FANTASYCUBE_ADMIN_TOKEN='<different-admin-token>' \
+  -e FANTASYCUBE_SESSION_SECRET='<at-least-32-random-characters>' \
+  -e FANTASYCUBE_SESSION_COOKIE_SECURE=0 \
+  fantasycube:1.0.0
 ```
 
-浏览器必须显示 Token 输入页；输入相同 Token 后任务 API 和下载应正常工作。不得把后端端口无认证暴露到公网。
+生产域名部署后必须另外验证：
 
-## 5. 生成正式源码包
+- `https://fantasycube.top/` 正常
+- `/api/v1/health` 返回 1.0.0
+- 未带用户 Token 的受保护 API 返回 401
+- 两个浏览器会话任务隔离
+- 普通用户不能调用管理员操作
+- HTTPS、HSTS、安全响应头和静态缓存正确
+- 上传、任务轮询、下载、删除完整可用
 
-Linux/macOS：
+## 6. 正式打包
 
 ```bash
 SOURCE_DATE_EPOCH=1700000000 \
 python package_review.py \
-  --output ../FantasyCube-1.0.2-optimized-source.zip \
-  --manifest ../FantasyCube-1.0.2-SOURCE_PACKAGE_MANIFEST.txt
-python package_review.py --verify ../FantasyCube-1.0.2-optimized-source.zip
-sha256sum ../FantasyCube-1.0.2-optimized-source.zip
+  --output ../FantasyCube-1.0.0-public-hardened-source.zip \
+  --manifest ../FantasyCube-1.0.0-SOURCE_PACKAGE_MANIFEST.txt
+python package_review.py --verify ../FantasyCube-1.0.0-public-hardened-source.zip
+sha256sum ../FantasyCube-1.0.0-public-hardened-source.zip
 ```
 
-PowerShell：
+正式包解压到全新目录后，必须再次执行一次完整门禁。
 
-```powershell
-$env:SOURCE_DATE_EPOCH='1700000000'
-python package_review.py --output ..\FantasyCube-1.0.2-optimized-source.zip --manifest ..\FantasyCube-1.0.2-SOURCE_PACKAGE_MANIFEST.txt
-python package_review.py --verify ..\FantasyCube-1.0.2-optimized-source.zip
-Get-FileHash ..\FantasyCube-1.0.2-optimized-source.zip -Algorithm SHA256
-```
-
-解压正式包后，再在全新目录至少执行一次：
-
-```bash
-python scripts/verify_release.py --install-frontend
-```
-
-## 6. Codex 最终反馈模板
-
-Codex 只能在取得真实命令结果后填写：
+## 7. 最终反馈模板
 
 ```text
-补丁应用：PASS / FAIL
+源码包校验：PASS / FAIL
 Python compile：PASS / FAIL
-pytest：46 passed / 实际结果
+pytest：<真实数量> passed, <真实数量> failed, <真实数量> skipped
 Ruff：PASS / FAIL
 Bandit Medium/High：0 / 实际结果
 ESLint：PASS / FAIL
 Vite build：PASS / FAIL
 npm audit high/critical：0 / 未执行 / 实际结果
 真实服务 smoke test：PASS / FAIL
+匿名会话隔离：PASS / FAIL
+管理员权限分离：PASS / FAIL
 确定性打包：PASS / FAIL
 ZIP verify：PASS / FAIL
 Docker build：PASS / 未执行 / FAIL
 Windows BAT 原生测试：PASS / 未执行 / FAIL
+生产域名部署验收：PASS / 未执行 / FAIL
 最终 ZIP SHA-256：<实际值>
 未验证项目：<明确列出>
 ```
 
-禁止使用“应该没问题”“大概通过”“已全部解决”等没有命令证据的表述。
+禁止使用“应该没问题”“基本完成”“全部解决”等没有真实命令证据的表述。

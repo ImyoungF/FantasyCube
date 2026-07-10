@@ -39,14 +39,14 @@ const GUIDES = {
   tasks: {
     eyebrow: 'TASK CENTER GUIDE',
     title: '任务中心是所有后台处理的控制台',
-    summary: 'OCR、压缩、工作流和格式转换都在隔离进程中执行。关闭工具页不会终止任务，结果会在本机保留一段时间。',
+    summary: 'OCR、压缩、工作流和格式转换都在隔离进程中执行。关闭工具页不会终止任务，结果会在服务器临时保留，并按隐私策略自动过期。',
     accent: 'blue',
     icon: ListChecks,
     steps: [
       { icon: Gauge, title: '查看进度', text: '状态卡显示等待、处理中、完成或失败；进度和阶段说明会自动刷新。' },
       { icon: MousePointerClick, title: '随时取消', text: '运行中的任务可取消，工作进程会停止，未完成的临时结果会被清理。' },
       { icon: RefreshCw, title: '失败后重试', text: '重试会复用原始输入和参数，生成新的任务记录，不会覆盖旧记录。' },
-      { icon: Download, title: '下载与清理', text: '完成后下载结果；不再需要时可以删除记录和本地临时文件。' },
+      { icon: Download, title: '下载与清理', text: '完成后下载结果；不再需要时可以删除记录和当前会话的临时文件。' },
     ],
     tips: [
       '“等待中”表示并发工作进程已满，系统会自动启动，无需重复提交。',
@@ -122,7 +122,7 @@ export default function FeatureGuide({ type, open, onClose }) {
         </aside>
 
         <footer>
-          <span><ShieldCheck size={14} /> 所有输入和任务结果均保留在本机</span>
+          <span><ShieldCheck size={14} /> 在线站点会上传服务器；任务按匿名会话隔离并自动过期</span>
           <button className="fc-button fc-button--primary" onClick={onClose}>知道了，开始使用</button>
         </footer>
       </section>

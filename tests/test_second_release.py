@@ -77,9 +77,9 @@ def write_executable(path: Path, content: str) -> None:
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def test_health_is_public_1_0_2(client):
+def test_health_is_public_1_0_0(client):
     payload = client.get("/api/v1/health").get_json()
-    assert payload["version"] == "1.0.2"
+    assert payload["version"] == "1.0.0"
     assert isinstance(payload.get("tools"), int) and payload["tools"] > 0
 
 

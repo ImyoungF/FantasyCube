@@ -11,7 +11,7 @@ export function TopBar({ onBack, title, subtitle, action, actionLabel, hasFile, 
         <strong>{iconId && <span className="workspace-topbar__icon"><ToolIcon id={iconId} size={22} strokeWidth="1.8" color="currentColor" /></span>}{title}</strong>
         <small>{subtitle}</small>
       </div>
-      <span className="workspace-topbar__local"><ShieldCheck size={14} /> 本地处理</span>
+      <span className="workspace-topbar__local"><ShieldCheck size={14} /> 会话隔离</span>
       {action && (
         <button
           onClick={action}
