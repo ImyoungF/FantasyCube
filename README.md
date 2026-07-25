@@ -72,9 +72,13 @@ python server.py
 
 ### 3. 打开浏览器
 
+在启动服务的这台电脑上访问：
+
 ```
 http://127.0.0.1:8082
 ```
+
+`127.0.0.1` 仅代表当前电脑，其他设备无法通过这个地址访问。公开站点请使用 [https://fantasycube.top](https://fantasycube.top)；如需让局域网设备访问，请按部署与安全配置说明设置服务监听和访问控制，不要直接暴露本机开发端口。
 
 使用 Docker 或把服务监听到非回环地址时，必须设置至少 24 字符的 `FANTASYCUBE_API_TOKEN`。公开部署还必须设置 `FANTASYCUBE_PUBLIC_MODE=1`、至少 32 字符的 `FANTASYCUBE_SESSION_SECRET` 和 HTTPS 安全 Cookie。网页令牌仅保存在当前标签页的 `sessionStorage`。
 
@@ -186,7 +190,7 @@ POST /api/v1/convert/img/pdf        POST /api/v1/misc/add-page-numbers
 ... 共 25 个端点
 ```
 
-完整文档访问 `http://127.0.0.1:8082/api/docs`
+本机服务的 API 文档访问 `http://127.0.0.1:8082/api/docs`；公开站点的 API 文档访问 [https://fantasycube.top/api/docs](https://fantasycube.top/api/docs)。
 
 ---
 
