@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import re
 import shutil
@@ -14,12 +13,11 @@ from flask import Blueprint, jsonify, request, send_file
 
 from job_operations import capabilities as extended_capabilities
 from job_operations import inspect_privacy_pdf
-from job_store import cancel_job, create_job, create_multi_job, delete_job, get_job, list_jobs, retry_job
+from job_store import cancel_job, create_job, delete_job, get_job, list_jobs, retry_job
 from utils import current_owner_id, get_files, internal_error
 
 jobs_bp = Blueprint("jobs", __name__)
 MAX_JSON_FORM_BYTES = 1 * 1024 * 1024
-MAX_PAGE_EDIT_ITEMS = 5_000
 JOB_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -107,18 +105,6 @@ def create_compress_job():
     )
 
 
-def _json_form(name: str, default):
-    raw = request.form.get(name)
-    if not raw:
-        return default
-    if len(raw.encode("utf-8")) > MAX_JSON_FORM_BYTES:
-        raise ValueError(f"{name} is too large")
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"{name} is not valid JSON") from exc
-
-
 @jobs_bp.route("/api/v1/jobs/privacy-clean", methods=["POST"])
 def create_privacy_clean_job():
     return _create(
@@ -141,35 +127,6 @@ def create_pdfa_job():
     if level not in {"1b", "2b", "3b"}:
         return _error("invalid PDF/A level")
     return _create("pdfa", {"level": level, "timeout": _int_form("timeout", 600, 60, 1800)})
-
-
-def _validate_page_plan(plan) -> list[dict]:
-    if not isinstance(plan, list) or not plan:
-        raise ValueError("page edit plan is empty")
-    if len(plan) > MAX_PAGE_EDIT_ITEMS:
-        raise ValueError(f"page edit plan supports at most {MAX_PAGE_EDIT_ITEMS} pages")
-    for item in plan:
-        if not isinstance(item, dict):
-            raise ValueError("page edit entries must be objects")
-        if item.get("blank") and not isinstance(item.get("blank"), dict):
-            raise ValueError("blank page options must be an object")
-        if "crop" in item and item["crop"] is not None and not isinstance(item["crop"], dict):
-            raise ValueError("crop options must be an object")
-    return plan
-
-
-@jobs_bp.route("/api/v1/jobs/page-edit", methods=["POST"])
-def create_page_edit_job():
-    files, error, status = get_files()
-    if error:
-        return _error(error, status)
-    try:
-        plan = _validate_page_plan(_json_form("plan", []))
-        return jsonify(create_multi_job(files, "page_edit", {"plan": plan}, owner_id=current_owner_id())), 202
-    except ValueError as exc:
-        return _error(str(exc))
-    except Exception:
-        return internal_error("unable to create page edit job")
 
 
 @jobs_bp.route("/api/v1/jobs/office-convert", methods=["POST"])
@@ -205,7 +162,6 @@ def create_job_generic():
         "privacy_clean": create_privacy_clean_job,
         "pdfa": create_pdfa_job,
         "office_convert": create_office_convert_job,
-        "page_edit": create_page_edit_job,
     }
     handler = handlers.get(operation)
     return handler() if handler else _error("unsupported operation")

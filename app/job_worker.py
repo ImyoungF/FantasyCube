@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from job_operations import compress_job, office_convert_job, page_edit_job, pdfa_job, privacy_clean_job
+from job_operations import compress_job, office_convert_job, pdfa_job, privacy_clean_job
 
 
 def utc_now() -> str:
@@ -320,7 +320,6 @@ def main() -> int:
                 "compress": compress_job,
                 "privacy_clean": privacy_clean_job,
                 "pdfa": pdfa_job,
-                "page_edit": page_edit_job,
                 "office_convert": office_convert_job,
             }
             handler = handlers.get(job["operation"])

@@ -145,31 +145,6 @@ def test_privacy_cleanup_preserves_links_when_not_selected(tmp_path, text_pdf_by
     finally:
         cleaned.close()
 
-def test_page_editor_plan_reorders_rotates_crops_and_inserts_blank(client, text_pdf_bytes):
-    plan = [
-        {"source": 0, "page": 1, "rotation": 90, "crop": {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8}},
-        {"blank": {"width": 420, "height": 595}, "rotation": 0},
-        {"source": 0, "page": 0, "rotation": 0, "crop": {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8}},
-    ]
-    job = submit_multi(client, "page-edit", [(text_pdf_bytes, "pages.pdf")], plan=plan)
-    try:
-        finished = wait_for_terminal(client, job["id"])
-        assert finished["status"] == "completed", finished
-        assert finished["result"]["output_pages"] == 3
-        download = client.get(f"/api/v1/jobs/{job['id']}/download")
-        doc = fitz.open(stream=download.data, filetype="pdf")
-        try:
-            assert doc.page_count == 3
-            assert doc[0].rotation == 90
-            assert doc[0].rect.width < 792
-            assert round(doc[1].rect.width) == 420
-            assert doc[2].rect.width < 612
-        finally:
-            doc.close()
-    finally:
-        cleanup(client, job["id"])
-
-
 def test_office_conversion_uses_isolated_libreoffice_command(monkeypatch, tmp_path):
     """Verify LibreOffice is invoked with isolated profile, argument list,
     and that internal paths do not leak on failure.  Only mock the external

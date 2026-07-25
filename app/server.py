@@ -12,6 +12,9 @@ from flask_cors import CORS
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from blueprints.convert import convert_bp
+from blueprints.assistant import assistant_bp
+from blueprints.admin import admin_bp
+from blueprints.bookmarks import bookmarks_bp
 from blueprints.general import general_bp
 from blueprints.jobs import jobs_bp
 from blueprints.misc import misc_bp
@@ -148,7 +151,7 @@ def check_rate_limit():
     return _rate_limiter()
 
 
-for blueprint in (general_bp, security_bp, convert_bp, misc_bp, system_bp, jobs_bp):
+for blueprint in (general_bp, security_bp, convert_bp, misc_bp, bookmarks_bp, system_bp, jobs_bp, assistant_bp, admin_bp):
     app.register_blueprint(blueprint)
 
 register_error_handlers(app)

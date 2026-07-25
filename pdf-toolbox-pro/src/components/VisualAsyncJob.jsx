@@ -17,7 +17,7 @@ function Checkbox({ checked, onChange, children }) {
   </label>;
 }
 
-export default function VisualAsyncJob({ operation, onBack, onOpenTasks }) {
+export default function VisualAsyncJob({ operation, onBack }) {
   const meta = config[operation];
   const [file, setFile] = useState(null);
   const [job, setJob] = useState(null);
@@ -103,7 +103,6 @@ export default function VisualAsyncJob({ operation, onBack, onOpenTasks }) {
           <div style={{display:'flex',gap:8,marginTop:14}}>
             {active && <button onClick={async()=>setJob(await cancelJob(job.id))} style={{padding:'7px 13px',border:'1px solid #fecdd3',background:'#fff1f2',color:'#be123c',borderRadius:8,cursor:'pointer'}}>取消</button>}
             {job.download_ready && <button onClick={()=>downloadJob(job.id)} style={{padding:'7px 13px',border:'none',background:'var(--blue)',color:'#fff',borderRadius:8,cursor:'pointer'}}>下载结果</button>}
-            <button onClick={onOpenTasks} style={{padding:'7px 13px',border:'1px solid var(--hairline)',background:'var(--canvas)',color:'var(--ink-60)',borderRadius:8,cursor:'pointer'}}>打开任务中心</button>
           </div>
         </div>}
         {error && <div style={{padding:'10px 14px',borderRadius:9,background:'#fef2f2',color:'#b91c1c',fontSize:12}}>{error}</div>}

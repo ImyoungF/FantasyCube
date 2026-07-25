@@ -16,6 +16,7 @@ PACKAGE_DIR = f"FantasyCube-{VERSION}"
 ZIP_EPOCH_MIN = 315532800  # 1980-01-01, the earliest timestamp supported by ZIP.
 
 EXCLUDE_DIR_NAMES = {
+    ".secrets",
     ".git",
     ".mypy_cache",
     ".pytest_cache",

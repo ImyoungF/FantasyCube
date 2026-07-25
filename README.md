@@ -78,6 +78,8 @@ http://127.0.0.1:8082
 
 使用 Docker 或把服务监听到非回环地址时，必须设置至少 24 字符的 `FANTASYCUBE_API_TOKEN`。公开部署还必须设置 `FANTASYCUBE_PUBLIC_MODE=1`、至少 32 字符的 `FANTASYCUBE_SESSION_SECRET` 和 HTTPS 安全 Cookie。网页令牌仅保存在当前标签页的 `sessionStorage`。
 
+管理员后台位于 `/admin`。首次启动前只在服务器环境设置 `FANTASYCUBE_ADMIN_USERNAME` 和 `FANTASYCUBE_ADMIN_PASSWORD`；系统会仅保存密码哈希。管理员会话要求 HTTPS，后台不提供用户任务产物下载。
+
 ### 4. 可选：安装高级引擎
 
 ```bash
@@ -120,7 +122,7 @@ graph LR
 
 | 分类 | 工具 |
 |------|------|
-| **页面编辑** | 合并 PDF、拆分、旋转、裁剪、删除页面、提取页面、页面工作台 |
+| **页面编辑** | 合并 PDF、拆分、旋转、裁剪、删除页面、提取页面 |
 | **水印标记** | 添加水印、添加页码 |
 | **安全保护** | 加密、解密、涂抹修订、隐私清理 |
 | **格式转换** | PDF 转图片/Word/Excel/文本、图片转 PDF、Office 转 PDF、PDF/A 归档 |
@@ -208,8 +210,10 @@ POST /api/v1/convert/img/pdf        POST /api/v1/misc/add-page-numbers
 | `FANTASYCUBE_JOB_MIN_FREE_MB` | `512` | 接受新任务所需最小磁盘余量 |
 | `FANTASYCUBE_API_TOKEN` | 空 | 非回环监听时必须设置，至少 24 字符 |
 | `FANTASYCUBE_ADMIN_TOKEN` | 空 | 管理员专用令牌，不得与普通 API Token 相同 |
+| `FANTASYCUBE_ADMIN_USERNAME` | 空 | 首次启动时创建的管理员账号，仅在服务器环境设置 |
+| `FANTASYCUBE_ADMIN_PASSWORD` | 空 | 首次启动时创建的管理员密码，仅保存哈希，至少 12 位 |
 
-公网部署脚本不会把管理员 Token 注入普通浏览器请求。管理员操作应通过服务器本机、SSH 隧道或单独受保护的管理入口执行。
+公网部署脚本不会把管理员 Token 注入普通浏览器请求。管理员操作必须携带 `FANTASYCUBE_ADMIN_TOKEN`，应通过服务器本机、SSH 隧道或单独受保护的管理入口执行；未配置该令牌时，删除留言等管理员操作会被禁用。
 | `FANTASYCUBE_PUBLIC_MODE` | `0` | 公开服务器模式；启用后强制要求会话签名密钥 |
 | `FANTASYCUBE_SESSION_SECRET` | 空 | 签名匿名会话 Cookie，公开模式至少 32 字符 |
 | `FANTASYCUBE_SESSION_COOKIE_SECURE` | `0` | HTTPS 公网部署必须设为 `1` |

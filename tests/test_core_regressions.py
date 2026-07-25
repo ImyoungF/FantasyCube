@@ -35,7 +35,7 @@ def post_pdf(client, path, pdf_bytes, fields=None):
 def test_core_fixed_operations(client, mixed_pdf_bytes):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.get_json()["tools"] == 27
+    assert response.get_json()["tools"] == 31
 
     response = post_pdf(
         client,

@@ -20,7 +20,6 @@ const VisualCrop = lazy(() => import('./VisualCrop'));
 const VisualAsyncJob = lazy(() => import('./VisualAsyncJob'));
 const VisualPrivacyClean = lazy(() => import('./VisualPrivacyClean'));
 const VisualPdfA = lazy(() => import('./VisualPdfA'));
-const VisualPageEditor = lazy(() => import('./VisualPageEditor'));
 const VisualOfficeConvert = lazy(() => import('./VisualOfficeConvert'));
 const VisualRotate = lazy(() => import('./VisualPageTools').then(module => ({ default: module.VisualRotate })));
 const VisualExtract = lazy(() => import('./VisualPageTools').then(module => ({ default: module.VisualExtract })));
@@ -39,8 +38,12 @@ const VisualPdfToText = lazy(() => import('./VisualPdfToText').then(module => ({
 const VisualExtractImages = lazy(() => import('./VisualExtractImages').then(module => ({ default: module.VisualExtractImages })));
 const VisualRemoveBlanks = lazy(() => import('./VisualRemoveBlanks').then(module => ({ default: module.VisualRemoveBlanks })));
 const VisualPdfInfo = lazy(() => import('./VisualPdfInfo').then(module => ({ default: module.VisualPdfInfo })));
+const VisualBookmarks = lazy(() => import('./VisualBookmarks').then(module => ({ default: module.VisualBookmarks })));
+const VisualScanEnhance = lazy(() => import('./VisualDailyTools').then(module => ({ default: module.VisualScanEnhance })));
+const VisualReorderPages = lazy(() => import('./VisualDailyTools').then(module => ({ default: module.VisualReorderPages })));
+const VisualPdfLongImage = lazy(() => import('./VisualDailyTools').then(module => ({ default: module.VisualPdfLongImage })));
 
-export default function Workspace({ tool, onBack, onOpenTasks }) {
+export default function Workspace({ tool, onBack }) {
   const files = useFileStore(state => state.files);
   const addFiles = useFileStore(state => state.addFiles);
   const removeFile = useFileStore(state => state.removeFile);
@@ -66,10 +69,9 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
     </Suspense>
   );
 
-  if (tool.id === 'pageEditor') return lazyView(<VisualPageEditor onBack={onBack} onOpenTasks={onOpenTasks} />);
-  if (tool.id === 'privacyClean') return lazyView(<VisualPrivacyClean onBack={onBack} onOpenTasks={onOpenTasks} />);
-  if (tool.id === 'pdfa') return lazyView(<VisualPdfA onBack={onBack} onOpenTasks={onOpenTasks} />);
-  if (tool.id === 'officeToPdf') return lazyView(<VisualOfficeConvert onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'privacyClean') return lazyView(<VisualPrivacyClean onBack={onBack} />);
+  if (tool.id === 'pdfa') return lazyView(<VisualPdfA onBack={onBack} />);
+  if (tool.id === 'officeToPdf') return lazyView(<VisualOfficeConvert onBack={onBack} />);
   if (tool.id === 'crop') return lazyView(<VisualCrop onBack={onBack} />);
   if (tool.id === 'rotate') return lazyView(<VisualRotate onBack={onBack} />);
   if (tool.id === 'extractPages') return lazyView(<VisualExtract onBack={onBack} />);
@@ -77,7 +79,7 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
   if (tool.id === 'split') return lazyView(<VisualSplit onBack={onBack} />);
   if (tool.id === 'watermark') return lazyView(<VisualWatermark onBack={onBack} />);
   if (tool.id === 'merge') return lazyView(<VisualMerge onBack={onBack} />);
-  if (tool.id === 'compress') return lazyView(<VisualCompress onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'compress') return lazyView(<VisualCompress onBack={onBack} />);
   if (tool.id === 'pdfToImages') return lazyView(<VisualPdfToImages onBack={onBack} />);
   if (tool.id === 'imagesToPdf') return lazyView(<VisualImagesToPdf onBack={onBack} />);
   if (tool.id === 'addPageNumbers') return lazyView(<VisualPageNumbers onBack={onBack} />);
@@ -88,8 +90,12 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
   if (tool.id === 'extractImages') return lazyView(<VisualExtractImages onBack={onBack} />);
   if (tool.id === 'removeBlanks') return lazyView(<VisualRemoveBlanks onBack={onBack} />);
   if (tool.id === 'getInfo') return lazyView(<VisualPdfInfo onBack={onBack} />);
-  if (tool.id === 'ocr') return lazyView(<VisualAsyncJob operation="ocr" onBack={onBack} onOpenTasks={onOpenTasks} />);
-  if (tool.id === 'repair') return lazyView(<VisualAsyncJob operation="repair" onBack={onBack} onOpenTasks={onOpenTasks} />);
+  if (tool.id === 'bookmarks') return lazyView(<VisualBookmarks onBack={onBack} />);
+  if (tool.id === 'scanEnhance') return lazyView(<VisualScanEnhance onBack={onBack} />);
+  if (tool.id === 'reorderPages') return lazyView(<VisualReorderPages onBack={onBack} />);
+  if (tool.id === 'pdfLongImage') return lazyView(<VisualPdfLongImage onBack={onBack} />);
+  if (tool.id === 'ocr') return lazyView(<VisualAsyncJob operation="ocr" onBack={onBack} />);
+  if (tool.id === 'repair') return lazyView(<VisualAsyncJob operation="repair" onBack={onBack} />);
 
   const updateParam = (name, value) => setParams(current => ({ ...current, [name]: value }));
 
@@ -118,7 +124,7 @@ export default function Workspace({ tool, onBack, onOpenTasks }) {
   return (
     <div className="workspace-shell">
       <header className="workspace-topbar">
-        <button className="icon-button" onClick={onBack} aria-label="返回页面工作台"><ArrowLeft size={18} /></button>
+        <button className="icon-button" onClick={onBack} aria-label="返回默认工具"><ArrowLeft size={18} /></button>
         <span className="workspace-topbar__icon"><ToolIcon id={tool.id} size={22} strokeWidth="1.8" /></span>
         <div className="workspace-topbar__copy">
           <strong>{tool.name}</strong>

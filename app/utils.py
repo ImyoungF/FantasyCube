@@ -596,7 +596,10 @@ def _origin_allowed(origin: str) -> bool:
         return False
     if not origin_parts.scheme or not origin_parts.netloc:
         return False
-    if origin_parts.netloc.casefold() == request_parts.netloc.casefold():
+    if (
+        origin_parts.scheme.casefold() == request_parts.scheme.casefold()
+        and origin_parts.netloc.casefold() == request_parts.netloc.casefold()
+    ):
         return True
     configured = {
         item.strip().rstrip("/")
@@ -631,7 +634,7 @@ def access_control_middleware(app) -> None:
     def enforce_access_control():
         if not request.path.startswith("/api/"):
             return None
-        if request.path in {"/api/v1/health"}:
+        if request.path in {"/api/v1/health"} or request.path.startswith("/api/v1/admin/"):
             return None
 
         token = os.environ.get("FANTASYCUBE_API_TOKEN", "")

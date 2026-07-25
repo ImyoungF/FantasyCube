@@ -13,6 +13,7 @@ import JobStatusPanel from "./JobStatusPanel";
 export function VisualMerge({ onBack }) {
   const [files, setFiles] = useState([]);
   const [processing, setProcessing] = useState(false);
+  const [preserveBookmarks, setPreserveBookmarks] = useState(true);
   const dragIdx = useRef(-1);
   const [dragOver, setDragOver] = useState(-1);
 
@@ -38,6 +39,7 @@ export function VisualMerge({ onBack }) {
     try {
       const fd = new FormData();
       files.forEach(f => fd.append("fileInput", f.file));
+      fd.append("preserveBookmarks", String(preserveBookmarks));
       const r = await apiFetch("/api/v1/general/merge-pdfs", { method: "POST", body: fd });
       if (!r.ok) throw new Error("合并失败");
       const blob = await r.blob();
@@ -46,22 +48,18 @@ export function VisualMerge({ onBack }) {
   };
 
   return (
-    <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:"var(--canvas)" }}>
-      <div style={{ display:"flex",alignItems:"center",gap:14,padding:"14px 28px",borderBottom:"1px solid var(--glass-border)",background:"var(--glass-bg)",backdropFilter:"saturate(180%) blur(24px)",WebkitBackdropFilter:"saturate(180%) blur(24px)" }}>
+    <div className="visual-suite merge-studio">
+      <header className="workspace-topbar merge-topbar">
         <button className="icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={18} /></button>
-        <span className="workspace-topbar__icon"><ToolIcon id="merge" size={22} strokeWidth="1.8" /></span><span style={{ fontFamily:"var(--font-text)",fontSize:15,fontWeight:600,color:"var(--ink)",marginLeft:12 }}>合并 PDF</span>
-        <span style={{ fontFamily:"var(--font-text)",fontSize:12,color:"var(--ink-40)",marginLeft:10 }}>拖拽排序后合并 · {files.length} 个文件</span>
-        <div style={{ flex:1 }} />
-        <button onClick={doMerge} disabled={files.length<2||processing} style={{
-          padding:"8px 20px",border:"none",borderRadius:8,fontFamily:"var(--font-text)",fontSize:13,fontWeight:500,
-          cursor: files.length>=2?"pointer":"default",
-          background: files.length>=2 ? "linear-gradient(135deg, var(--blue), #2d8cf0)" : "var(--hairline)",
-          color: files.length>=2 ? "#fff" : "var(--ink-40)",
-          boxShadow: files.length>=2?"0 2px 8px rgba(0,102,204,0.25)":"none",
-        }}>{processing?"处理中…":"确认合并"}</button>
-      </div>
-      <div style={{ flex:1,overflow:"auto",padding:"24px" }}>
-        <div style={{ maxWidth:700,margin:"0 auto" }}>
+        <span className="workspace-topbar__icon"><ToolIcon id="merge" size={22} strokeWidth="1.8" /></span>
+        <div className="workspace-topbar__copy">
+          <strong>合并 PDF</strong>
+          <small>拖拽排序后合并 · {files.length} 个文件</small>
+        </div>
+        <button className="fc-button fc-button--primary merge-topbar__action" onClick={doMerge} disabled={files.length < 2 || processing}>{processing ? "处理中…" : "确认合并"}</button>
+      </header>
+      <div className="visual-suite__body merge-studio__body">
+        <div className="merge-studio__inner">
           <UploadPrompt
             getRootProps={getRootProps}
             getInputProps={getInputProps}
@@ -72,6 +70,10 @@ export function VisualMerge({ onBack }) {
             buttonLabel="选择 PDF"
             className="merge-dropzone"
           />
+          <label style={{ display:"flex",alignItems:"center",gap:8,margin:"14px 0",padding:"10px 12px",border:"1px solid var(--hairline)",borderRadius:9,background:"var(--parchment)",fontFamily:"var(--font-text)",fontSize:12,color:"var(--ink)" }}>
+            <input type="checkbox" checked={preserveBookmarks} onChange={event => setPreserveBookmarks(event.target.checked)} />
+            为每个源文件创建顶级书签，并保留其原有书签
+          </label>
           {files.length === 0 && (
             <div style={{ textAlign:"center",padding:40,color:"var(--ink-40)",fontFamily:"var(--font-text)",fontSize:13 }}>
               拖入 PDF 开始合并（支持多个文件）
@@ -106,7 +108,7 @@ const COMPRESSION_PROFILES = [
   { id: 'strong', name: '强力压缩', badge: '最大节省', icon: FileArchive, desc: '为发送与网页上传准备，仍会经过视觉质量门槛检查。', floor: 96.0 },
 ];
 
-export function VisualCompress({ onBack, onOpenTasks }) {
+export function VisualCompress({ onBack }) {
   const [file, setFile] = useState(null);
   const [profile, setProfile] = useState('smart');
   const [qualityFloor, setQualityFloor] = useState(99.0);
@@ -230,7 +232,7 @@ export function VisualCompress({ onBack, onOpenTasks }) {
         </div>
 
         {error && <div className="workspace-notice is-error">{error}</div>}
-        <JobStatusPanel initialJob={job} onOpenTasks={onOpenTasks} title="智能压缩状态" />
+        <JobStatusPanel initialJob={job} title="智能压缩状态" />
       </div>
     </div>
   );
