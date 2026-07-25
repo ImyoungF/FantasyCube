@@ -25,20 +25,6 @@ def _safe_stem(name: str, fallback: str = "document") -> str:
     return stem[:100] or fallback
 
 
-def _load_manifest(path: Path) -> list[dict[str, str]]:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    files = data.get("files") or []
-    if not isinstance(files, list) or not files:
-        raise ValueError("任务输入清单为空")
-    result = []
-    for item in files:
-        file_path = Path(str(item.get("path", "")))
-        if not file_path.exists():
-            raise FileNotFoundError(f"任务输入已丢失：{file_path.name}")
-        result.append({"name": str(item.get("name") or file_path.name), "path": str(file_path)})
-    return result
-
-
 def _parse_pages(value: Any, total: int) -> set[int]:
     if value is None or str(value).strip().lower() in {"", "all"}:
         return set(range(total))
@@ -330,69 +316,6 @@ def compress_job(job: dict[str, Any], update: Progress) -> tuple[Path, str, str,
     else:
         message = "原文件已接近最优，已保留清晰度更高的结果"
     return target, f"compressed_{_safe_stem(job['original_name'])}.pdf", "application/pdf", message, report
-
-
-def page_edit_job(job: dict[str, Any], update: Progress) -> tuple[Path, str, str, str, dict[str, Any]]:
-    manifest = _load_manifest(Path(job["input_path"]))
-    plan = job["params"].get("plan") or []
-    if not isinstance(plan, list) or not plan:
-        raise ValueError("页面编辑计划为空")
-    sources = [fitz.open(item["path"]) for item in manifest]
-    output = fitz.open()
-    try:
-        for index, item in enumerate(plan):
-            update(progress=8 + int((index / len(plan)) * 82), message=f"正在生成页面 {index + 1}/{len(plan)}")
-            if item.get("blank"):
-                blank = item.get("blank") or {}
-                page = output.new_page(width=float(blank.get("width", 595)), height=float(blank.get("height", 842)))
-            else:
-                source_index = int(item.get("source", 0))
-                page_index = int(item.get("page", 0))
-                if not (0 <= source_index < len(sources)):
-                    raise ValueError("页面来源超出范围")
-                source = sources[source_index]
-                if not (0 <= page_index < source.page_count):
-                    raise ValueError("页面编号超出范围")
-                output.insert_pdf(source, from_page=page_index, to_page=page_index)
-                page = output[-1]
-            crop = item.get("crop")
-            if isinstance(crop, dict):
-                x = max(0.0, min(float(crop.get("x", 0)), 1.0))
-                y = max(0.0, min(float(crop.get("y", 0)), 1.0))
-                w = max(0.01, min(float(crop.get("w", 1)), 1.0 - x))
-                h = max(0.01, min(float(crop.get("h", 1)), 1.0 - y))
-                # The UI crop overlay is expressed in the page's currently
-                # rendered orientation. Map it back into unrotated PDF page
-                # coordinates before applying any additional rotation.
-                display = page.rect
-                selected = fitz.Rect(
-                    display.x0 + x * display.width,
-                    display.y0 + y * display.height,
-                    display.x0 + (x + w) * display.width,
-                    display.y0 + (y + h) * display.height,
-                )
-                local = selected * page.derotation_matrix
-                base = page.cropbox
-                mapped = fitz.Rect(
-                    base.x0 + local.x0,
-                    base.y0 + local.y0,
-                    base.x0 + local.x1,
-                    base.y0 + local.y1,
-                ) & base
-                if mapped.width < 1 or mapped.height < 1:
-                    raise ValueError("裁剪区域过小")
-                page.set_cropbox(mapped)
-            rotation = int(item.get("rotation", 0)) % 360
-            if rotation:
-                page.set_rotation((page.rotation + rotation) % 360)
-        target = Path(job["input_path"]).parent / "edited.pdf"
-        output.save(str(target), garbage=4, deflate=True)
-    finally:
-        output.close()
-        for source in sources:
-            source.close()
-    result = {"source_files": len(manifest), "output_pages": len(plan), "operations": {"reordered": True, "rotation": sum(bool(int(item.get('rotation', 0)) % 360) for item in plan), "cropped": sum(isinstance(item.get('crop'), dict) for item in plan), "blank_pages": sum(bool(item.get('blank')) for item in plan)}}
-    return target, "edited-document.pdf", "application/pdf", f"页面编辑完成，共 {len(plan)} 页", result
 
 
 def _find_command(

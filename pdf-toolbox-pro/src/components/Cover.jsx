@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight, FileText, ShieldCheck } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 
 export default function Cover({ onEnter, leaving }) {
@@ -8,15 +8,10 @@ export default function Cover({ onEnter, leaving }) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => setReady(true), 60);
-    const onKeyDown = event => {
-      if (event.key === 'Enter' && !leaving) onEnter();
-    };
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [leaving, onEnter]);
+  }, []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -42,10 +37,14 @@ export default function Cover({ onEnter, leaving }) {
   return (
     <div ref={rootRef} className={`cover-screen ${ready ? 'is-ready' : ''} ${leaving ? 'is-leaving' : ''}`}>
       <div className="cover-screen__grid" aria-hidden="true" />
-      <div className="cover-screen__pointer" aria-hidden="true" />
-      <span className="cover-aurora cover-aurora--one" aria-hidden="true" />
-      <span className="cover-aurora cover-aurora--two" aria-hidden="true" />
-      <div className="cover-orbit cover-orbit--one" aria-hidden="true"><i /><i /></div>
+      <div className="cover-particles" aria-hidden="true">
+        {Array.from({ length: 16 }, (_, index) => <i key={index} />)}
+      </div>
+      <div className="cover-paper-stack" aria-hidden="true">
+        <span className="cover-paper cover-paper--back" />
+        <span className="cover-paper cover-paper--middle" />
+        <span className="cover-paper cover-paper--front"><FileText size={54} /></span>
+      </div>
 
       <main className="cover-content">
         <div className="cover-logo-wrap">
@@ -55,14 +54,18 @@ export default function Cover({ onEnter, leaving }) {
         </div>
         <h1>Fantasy<span>Cube</span></h1>
         <p>目标是成为万能的工具箱</p>
+        <div className="cover-proof" aria-label="产品特点">
+          <span><ShieldCheck size={14} /> 会话隔离</span>
+          <span>本地选择文件</span>
+          <span>处理后直接下载</span>
+        </div>
         <button className="cover-enter" onClick={onEnter}>
           <span>进入工作台</span><ArrowRight size={18} />
           <i aria-hidden="true" />
         </button>
-        <div className="cover-key-hint"><ShieldCheck size={13} /> 会话隔离 · <kbd>Enter</kbd> 开始</div>
       </main>
 
-      <footer className="cover-footer">FantasyCube 1.0.0</footer>
+      <footer className="cover-footer"><span>FantasyCube</span><i /> PDF utility studio</footer>
     </div>
   );
 }

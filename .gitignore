@@ -46,6 +46,7 @@ build/
 dist/
 
 # Secrets
+.secrets/
 .env
 .env.*
 *.pem
@@ -57,6 +58,8 @@ credentials*
 # Deploy artifacts
 *.tar.gz
 *.zip
+*.enc
+FantasyCube-*.SHA256
 !FantasyCube-*.zip
 
 # Misc

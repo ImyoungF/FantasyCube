@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, ExternalLink, LoaderCircle, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, LoaderCircle, XCircle } from 'lucide-react';
 import { cancelJob, downloadJob, fetchJob } from '../utils/jobApi';
 import { fmtSize } from '../utils/format';
 
@@ -52,7 +52,7 @@ function ResultDetails({ result }) {
   return null;
 }
 
-export default function JobStatusPanel({ initialJob, onOpenTasks, title = '任务状态' }) {
+export default function JobStatusPanel({ initialJob, title = '任务状态' }) {
   const [job, setJob] = useState(initialJob || null);
   const [error, setError] = useState('');
   const active = job && activeStatuses.includes(job.status);
@@ -95,7 +95,6 @@ export default function JobStatusPanel({ initialJob, onOpenTasks, title = '任�
       <footer>
         {active && <button className="fc-button fc-button--danger" onClick={async () => setJob(await cancelJob(job.id))}><XCircle size={14} /> 取消任务</button>}
         {job.download_ready && <button className="fc-button fc-button--primary" onClick={() => downloadJob(job.id)}><Download size={14} /> 下载结果</button>}
-        {onOpenTasks && <button className="fc-button fc-button--quiet" onClick={onOpenTasks}><ExternalLink size={14} /> 任务中心</button>}
       </footer>
     </section>
   );

@@ -28,17 +28,6 @@ export const CAT_ORDER = CATS.map(category => category.id);
 
 export const TOOLS = [
   {
-    "id": "pageEditor",
-    "prefix": "jobs",
-    "name": "页面工作台",
-    "desc": "合并、排序、旋转、裁剪与删除",
-    "icon": "",
-    "cat": "页面编辑",
-    "ep": "page-edit",
-    "async": true,
-    "c": 0
-  },
-  {
     "id": "merge",
     "prefix": "general",
     "name": "合并 PDF",
@@ -160,6 +149,17 @@ export const TOOLS = [
         "d": ""
       }
     ],
+    "c": 0
+  },
+  { "id": "reorderPages", "prefix": "misc", "name": "整理页面", "desc": "拖拽式重排并插入空白页", "icon": "", "cat": "页面编辑", "ep": "reorder-pages", "c": 0 },
+  {
+    "id": "bookmarks",
+    "prefix": "bookmarks",
+    "name": "书签工作台",
+    "desc": "编辑、导入与导出导航书签",
+    "icon": "",
+    "cat": "页面编辑",
+    "ep": "inspect",
     "c": 0
   },
   {
@@ -415,6 +415,8 @@ export const TOOLS = [
     "async": true,
     "c": 5
   },
+  { "id": "scanEnhance", "prefix": "misc", "name": "扫描件增强", "desc": "去灰、增对比与黑白化", "icon": "", "cat": "提取分析", "ep": "enhance-scan", "c": 5 },
+  { "id": "pdfLongImage", "prefix": "misc", "name": "PDF 转长图", "desc": "拼接页面为分享长图", "icon": "", "cat": "提取分析", "ep": "pdf-long-image", "c": 5 },
   {
     "id": "extractImages",
     "prefix": "misc",

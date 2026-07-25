@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  ListTodo,
   MessageCircleMore,
   Search,
   ShieldCheck,
@@ -20,7 +19,6 @@ export default function Sidebar({
   search,
   onSearch,
   onDefaultTool,
-  onTasks,
   showMessages,
   onToggleMessages,
 }) {
@@ -48,7 +46,7 @@ export default function Sidebar({
   return (
     <aside className={`fc-sidebar ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="sidebar-head">
-        <button className="sidebar-logo" onClick={onDefaultTool} title="打开页面工作台">
+        <button className="sidebar-logo" onClick={onDefaultTool} title="打开默认工具">
           <BrandLogo size={42} className="sidebar-logo__mark" />
           {!collapsed && (
             <span className="sidebar-logo__text">
@@ -68,10 +66,6 @@ export default function Sidebar({
       </div>
 
       <div className="sidebar-actions">
-        <button className="sidebar-action" onClick={onTasks} title="任务中心">
-          <ListTodo size={17} />
-          {!collapsed && <><span>任务中心</span><kbd>⌘J</kbd></>}
-        </button>
         <button
           className={`sidebar-action ${showMessages ? 'is-active' : ''}`}
           onClick={onToggleMessages}
@@ -97,7 +91,7 @@ export default function Sidebar({
             <button className="sidebar-search-clear" onClick={() => onSearch('')} aria-label="清空搜索">
               <X size={13} />
             </button>
-          ) : <kbd className="sidebar-search-key">⌘K</kbd>}
+          ) : null}
         </div>
       )}
 

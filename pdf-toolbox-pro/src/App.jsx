@@ -4,15 +4,16 @@ import Cover from './components/Cover';
 import Sidebar from './components/Sidebar';
 import Workspace from './components/Workspace';
 import MessagePanel from './components/MessagePanel';
-import TaskCenter from './components/TaskCenter';
+import AssistantPanel from './components/AssistantPanel';
+import AssistantPet from './components/AssistantPet';
 import { TOOLS } from './data/tools';
 
-const DEFAULT_TOOL = TOOLS.find(tool => tool.id === 'pageEditor') ?? TOOLS[0];
+const DEFAULT_TOOL = TOOLS.find(tool => tool.id === 'merge') ?? TOOLS[0];
 
 export default function App() {
   const [activeTool, setActiveTool] = useState(DEFAULT_TOOL);
   const [showMessages, setShowMessages] = useState(false);
-  const [showTasks, setShowTasks] = useState(false);
+  const [showAssistant, setShowAssistant] = useState(false);
   const [search, setSearch] = useState('');
   const [phase, setPhase] = useState('cover');
   const shellRef = useRef(null);
@@ -27,17 +28,10 @@ export default function App() {
 
   const selectTool = useCallback((tool) => {
     setActiveTool(tool);
-    setShowTasks(false);
-  }, []);
-
-  const openTasks = useCallback(() => {
-    setShowTasks(true);
-    setActiveTool(null);
   }, []);
 
   const returnToDefaultTool = useCallback(() => {
     setActiveTool(DEFAULT_TOOL);
-    setShowTasks(false);
   }, []);
 
   useEffect(() => {
@@ -47,19 +41,14 @@ export default function App() {
         window.dispatchEvent(new CustomEvent('fc:focus-search'));
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') {
-        event.preventDefault();
-        openTasks();
-        return;
-      }
       if (event.key === 'Escape') {
-        if (showMessages) setShowMessages(false);
-        else if (showTasks) returnToDefaultTool();
+        if (showAssistant) setShowAssistant(false);
+        else if (showMessages) setShowMessages(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [openTasks, returnToDefaultTool, showMessages, showTasks]);
+  }, [showAssistant, showMessages]);
 
   useEffect(() => {
     const element = shellRef.current;
@@ -93,13 +82,9 @@ export default function App() {
     window.setTimeout(() => setPhase('app'), 760);
   };
 
-  const viewKey = showTasks
-    ? 'tasks'
-    : `tool-${activeTool?.id ?? DEFAULT_TOOL.id}`;
+  const viewKey = `tool-${activeTool?.id ?? DEFAULT_TOOL.id}`;
 
-  const content = showTasks
-    ? <TaskCenter onClose={returnToDefaultTool} />
-    : <Workspace tool={activeTool ?? DEFAULT_TOOL} onBack={returnToDefaultTool} onOpenTasks={openTasks} />;
+  const content = <Workspace tool={activeTool ?? DEFAULT_TOOL} onBack={returnToDefaultTool} />;
 
   return (
     <div className="fc-root">
@@ -110,6 +95,9 @@ export default function App() {
         >
           <div className="fc-ambient" aria-hidden="true">
             <span className="fc-ambient__mesh" />
+            <span className="fc-ambient__halo fc-ambient__halo--one" />
+            <span className="fc-ambient__halo fc-ambient__halo--two" />
+            <span className="fc-ambient__halo fc-ambient__halo--three" />
             <span className="fc-ambient__pointer" />
           </div>
           <Sidebar
@@ -119,7 +107,6 @@ export default function App() {
             search={search}
             onSearch={setSearch}
             onDefaultTool={returnToDefaultTool}
-            onTasks={openTasks}
             showMessages={showMessages}
             onToggleMessages={() => setShowMessages(value => !value)}
           />
@@ -127,6 +114,8 @@ export default function App() {
             <div className="fc-view" key={viewKey}>{content}</div>
           </main>
           <MessagePanel visible={showMessages} onClose={() => setShowMessages(false)} />
+          <AssistantPanel visible={showAssistant} onClose={() => setShowAssistant(false)} currentTool={activeTool} />
+          <AssistantPet open={showAssistant} onToggle={() => setShowAssistant(value => !value)} />
         </div>
       )}
 

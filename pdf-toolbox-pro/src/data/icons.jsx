@@ -1,5 +1,4 @@
 const TOOL_PATHS = {
-  "pageEditor": "M4 5h7v6H4z M13 5h7v6h-7z M4 13h7v6H4z M13 13h7v6h-7z M8 3v2 M16 3v2",
   "merge": "M4 8h7v8H4z M13 8h7v8h-7z M8 16v4h8v-4",
   "split": "M12 4v7 M7 14l5-5 5 5 M8 16v4 M16 16v4",
   "rotate": "M12 4a8 8 0 110 16 8 8 0 010-16 M12 8v4l3 2",
@@ -44,6 +43,10 @@ const TOOL_PATHS = {
   "ocr": "M12 4a4 4 0 014 4 4 4 0 01-4 4 4 4 0 01-4-4 4 4 0 014-4 M4 18l4-3 4 3 4-3 4 3v2H4z M12 10v8",
   "extractImgs": "M4 5h16v10H4z M10 16l2 3 2-3 M12 16v4 M7 8a1 1 0 100 2 1 1 0 000-2 M7 8l4 3-4 3",
   "extractPages": "M6 4h12v16H6z M9 2v4 M15 2v4 M10 11l2-2 2 2 M12 9v6",
+  "bookmarks": "M7 3h10v18l-5-3-5 3z M9 7h6 M9 10h5",
+  "reorderPages": "M7 5h10 M7 12h10 M7 19h10 M5 3v4 M5 10v4 M5 17v4",
+  "scanEnhance": "M4 6h16v12H4z M8 10h8 M8 14h5 M6 3v3 M18 3v3",
+  "pdfLongImage": "M7 3h10v18H7z M10 7h4 M10 11h4 M10 15h4",
   "metadata": "M6 4h12v16H6z M8 9l2 5 1-3 1 3 2-5",
   "getInfo": "M12 2a10 10 0 100 20 10 10 0 000-20 M12 7v1 M12 11v5 M11 11h2",
   "replaceColor": "M12 2a8 8 0 100 16 8 8 0 000-16 M12 6a4 4 0 100 8 4 4 0 000-8",

@@ -55,7 +55,7 @@ JOB_STORAGE_LIMIT_MB_PER_OWNER = max(64, int(os.environ.get("FANTASYCUBE_JOB_STO
 
 _STATUS_TERMINAL = {"completed", "failed", "cancelled", "expired"}
 _STATUS_ACTIVE = {"launching", "running", "cancelling"}
-ALLOWED_OPERATIONS = {"ocr", "repair", "compress", "privacy_clean", "pdfa", "page_edit", "office_convert"}
+ALLOWED_OPERATIONS = {"ocr", "repair", "compress", "privacy_clean", "pdfa", "office_convert"}
 OFFICE_EXTENSIONS = {".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".rtf"}
 _processes: dict[str, subprocess.Popen] = {}
 _launching: set[str] = set()
@@ -242,6 +242,27 @@ def list_jobs(limit: int = 50, owner_id: str | None = None) -> list[dict[str, An
     return [_row_to_dict(row) for row in rows]
 
 
+def list_jobs_admin(limit: int = 100, status: str | None = None) -> list[dict[str, Any]]:
+    """Return maintenance-safe task metadata for administrators, without files or owner IDs."""
+    limit = max(1, min(int(limit), JOB_HISTORY_LIMIT))
+    expire_jobs()
+    with _connect() as conn:
+        if status:
+            rows = conn.execute("SELECT * FROM jobs WHERE status=? ORDER BY created_at DESC LIMIT ?", (status, limit)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+    return [_row_to_dict(row) for row in rows]
+
+
+def admin_job_summary() -> dict[str, Any]:
+    expire_jobs()
+    with _connect() as conn:
+        rows = conn.execute("SELECT status, COUNT(*) AS count FROM jobs GROUP BY status").fetchall()
+        total = int(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
+    by_status = {row["status"]: int(row["count"]) for row in rows}
+    return {"jobs_total": total, "jobs_by_status": by_status, "active_jobs": sum(by_status.get(status, 0) for status in _STATUS_ACTIVE)}
+
+
 def update_job(job_id: str, **fields: Any) -> None:
     allowed = {
         "status", "progress", "message", "output_name", "output_path", "pid",
@@ -300,6 +321,23 @@ def _owner_job_root_size(conn: sqlite3.Connection, owner_id: str) -> int:
                     total += (Path(base) / filename).stat().st_size
                 except OSError:
                     continue
+    return total
+
+
+def _path_size(path: Path) -> int:
+    """Return the total regular-file size for a job input file or directory."""
+    try:
+        if path.is_file():
+            return path.stat().st_size
+    except OSError:
+        return 0
+    total = 0
+    for base, _dirs, filenames in os.walk(path):
+        for filename in filenames:
+            try:
+                total += (Path(base) / filename).stat().st_size
+            except OSError:
+                continue
     return total
 
 
@@ -400,9 +438,6 @@ def _insert_job(
 def create_job(file_storage, operation: str, params: dict[str, Any], owner_id: str = "legacy") -> dict[str, Any]:
     if operation not in ALLOWED_OPERATIONS:
         raise ValueError("unsupported job operation")
-    if operation == "page_edit":
-        return create_multi_job([file_storage], operation, params, owner_id=owner_id)
-
     job_id = uuid.uuid4().hex
     job_dir = JOB_ROOT / job_id
     _ensure_job_capacity(_upload_size(file_storage), owner_id=owner_id)
@@ -418,35 +453,6 @@ def create_job(file_storage, operation: str, params: dict[str, Any], owner_id: s
             input_path = job_dir / "input.pdf"
             original = _save_upload(file_storage, input_path, require_pdf=True)
         return _insert_job(job_id, operation, original, input_path, params, owner_id)
-    except Exception:
-        shutil.rmtree(job_dir, ignore_errors=True)
-        raise
-
-
-def create_multi_job(file_storages, operation: str, params: dict[str, Any], owner_id: str = "legacy") -> dict[str, Any]:
-    if operation != "page_edit":
-        raise ValueError("unsupported multi-file job operation")
-    files = list(file_storages)
-    if not files:
-        raise ValueError("至少需要一个 PDF")
-    _ensure_job_capacity(sum(_upload_size(storage) for storage in files), owner_id=owner_id)
-    job_id = uuid.uuid4().hex
-    job_dir = JOB_ROOT / job_id
-    inputs_dir = job_dir / "inputs"
-    inputs_dir.mkdir(parents=True, exist_ok=False)
-    _secure_mkdir(job_dir)
-    _secure_mkdir(inputs_dir)
-    manifest = []
-    try:
-        for index, storage in enumerate(files):
-            path = inputs_dir / f"{index:04d}.pdf"
-            original = _save_upload(storage, path, require_pdf=True)
-            manifest.append({"name": original, "path": str(path)})
-        manifest_path = job_dir / "manifest.json"
-        manifest_path.write_text(json.dumps({"files": manifest}, ensure_ascii=False, indent=2), encoding="utf-8")
-        _secure_file(manifest_path)
-        label = manifest[0]["name"] if len(manifest) == 1 else f"{len(manifest)} 个 PDF"
-        return _insert_job(job_id, operation, label, manifest_path, params, owner_id)
     except Exception:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise
@@ -755,23 +761,12 @@ def retry_job(job_id: str, owner_id: str | None = None) -> dict[str, Any] | None
 
     new_id = uuid.uuid4().hex
     job_dir = JOB_ROOT / new_id
-    _ensure_job_capacity(source.stat().st_size if source.is_file() else 0, owner_id=old["owner_id"])
+    _ensure_job_capacity(_path_size(source), owner_id=old["owner_id"])
     job_dir.mkdir(parents=True, exist_ok=False)
     _secure_mkdir(job_dir)
-    old_job_dir = source.parent
-    if source.name == "manifest.json":
-        shutil.copytree(old_job_dir / "inputs", job_dir / "inputs")
-        _secure_tree(job_dir / "inputs")
-        manifest = json.loads(source.read_text(encoding="utf-8"))
-        for index, item in enumerate(manifest.get("files", [])):
-            item["path"] = str(job_dir / "inputs" / f"{index:04d}.pdf")
-        new_input = job_dir / "manifest.json"
-        new_input.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        _secure_file(new_input)
-    else:
-        new_input = job_dir / source.name
-        shutil.copy2(source, new_input)
-        _secure_file(new_input)
+    new_input = job_dir / source.name
+    shutil.copy2(source, new_input)
+    _secure_file(new_input)
     with _connect() as conn:
         conn.execute(
             """

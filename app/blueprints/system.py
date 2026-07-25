@@ -44,7 +44,7 @@ _init_message_db()
 @system_bp.route("/health", methods=["GET"])
 @system_bp.route("/api/v1/health", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "version": "1.0.0", "tools": 27, "background_jobs": True})
+    return jsonify({"status": "ok", "version": "1.0.0", "tools": 31, "background_jobs": True})
 
 
 @system_bp.route("/api/messages", methods=["GET"])
@@ -89,11 +89,12 @@ def post_message():
 @system_bp.route("/api/messages/<int:msg_id>", methods=["DELETE"])
 def delete_message(msg_id: int):
     admin_token = os.environ.get("FANTASYCUBE_ADMIN_TOKEN", "")
-    if admin_token:
-        if not hmac.compare_digest(supplied_bearer_token(), admin_token):
-            return jsonify({"error": "administrator authentication required"}), 403
-    elif request.remote_addr not in {"127.0.0.1", "::1"}:
-        return jsonify({"error": "message deletion is local-only"}), 403
+    if not admin_token:
+        # A reverse proxy makes every public request appear to come from
+        # localhost. Never use request.remote_addr as an authorization fallback.
+        return jsonify({"error": "message deletion is disabled without an administrator token"}), 403
+    if not hmac.compare_digest(supplied_bearer_token(), admin_token):
+        return jsonify({"error": "administrator authentication required"}), 403
     try:
         with sqlite3.connect(str(DB_PATH), timeout=10) as connection:
             cursor = connection.execute("DELETE FROM messages WHERE id = ?", (msg_id,))
@@ -150,7 +151,10 @@ def api_docs():
         {"cat": "页面编辑", "method": "POST", "path": "/api/v1/general/remove-pages", "desc": "按页码删除指定页面", "params": "fileInput, pageNumbers"},
         {"cat": "页面编辑", "method": "POST", "path": "/api/v1/general/preview-all-pages", "desc": "预览全部PDF页面缩略图", "params": "fileInput, dpi"},
         {"cat": "页面编辑", "method": "POST", "path": "/api/v1/general/preview-page", "desc": "预览单页PDF缩略图", "params": "fileInput, page, dpi"},
-        {"cat": "页面编辑", "method": "POST", "path": "/api/v1/jobs/page-edit", "desc": "统一可视化页面编辑：合并、排序、旋转、裁剪和插入空白页", "params": "fileInput (xN), plan (JSON)"},
+        {"cat": "页面编辑", "method": "POST", "path": "/api/v1/bookmarks/inspect", "desc": "读取 PDF 书签树", "params": "fileInput"},
+        {"cat": "页面编辑", "method": "POST", "path": "/api/v1/bookmarks/export", "desc": "导出 PDF 书签 JSON", "params": "fileInput"},
+        {"cat": "页面编辑", "method": "POST", "path": "/api/v1/bookmarks/suggest", "desc": "按字号与文本规则生成候选书签", "params": "fileInput, minSize, pageNumbers, ignorePattern"},
+        {"cat": "页面编辑", "method": "POST", "path": "/api/v1/bookmarks/apply", "desc": "写入编辑后的书签树", "params": "fileInput, bookmarks"},
         {"cat": "水印标记", "method": "POST", "path": "/api/v1/security/add-watermark", "desc": "添加文字/图片水印", "params": "fileInput, watermarkText, fontSize, opacity, customColor"},
         {"cat": "水印标记", "method": "POST", "path": "/api/v1/misc/add-page-numbers", "desc": "自动添加页码", "params": "fileInput, startNumber, position"},
         {"cat": "安全保护", "method": "POST", "path": "/api/v1/security/add-password", "desc": "设置PDF打开密码", "params": "fileInput, password"},
@@ -233,7 +237,7 @@ code.params{background:#fef3c7;color:#92400e;font-size:11px}
 </style>
 </head>
 <body>
-<div class="header"><h1>FantasyCube API 文档</h1><p>27 tools - authenticated PDF processing API</p></div>
+<div class="header"><h1>FantasyCube API 文档</h1><p>28 tools - authenticated PDF processing API</p></div>
 <div class="container">
 <p class="endpoint-count">共 """ + str(len(endpoints)) + """ 个接口 - Base URL: <code>""" + base_url + """</code></p>
 <table><thead><tr><th>Method</th><th>Endpoint</th><th>Description</th><th>Parameters</th></tr></thead><tbody>""" + rows_html + """</tbody></table>

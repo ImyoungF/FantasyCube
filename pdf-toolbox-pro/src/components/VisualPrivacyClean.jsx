@@ -7,7 +7,7 @@ import JobStatusPanel from './JobStatusPanel';
 import { ToolIcon } from '../data/icons';
 
 
-export default function VisualPrivacyClean({ onBack, onOpenTasks }) {
+export default function VisualPrivacyClean({ onBack }) {
   const { pages, loading, error: previewError, file, loadPages, reset } = usePagePreview();
   const [report, setReport] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -48,7 +48,7 @@ export default function VisualPrivacyClean({ onBack, onOpenTasks }) {
           <div className="privacy-page-grid">{loading ? <div className="visual-loading"><Sparkles className="spin" size={24} /> 正在生成可视化预览…</div> : pages.slice(0, 16).map((page,index) => <article key={page.page}><img src={`data:image/png;base64,${page.data}`} alt={`第 ${page.page} 页`} /><span>{page.page}</span>{index === 0 && report?.risk_total > 0 && <i>{report.risk_total} 项风险</i>}</article>)}</div>
         </>}
         {(error || previewError) && <div className="workspace-notice is-error">{error || previewError}</div>}
-        <JobStatusPanel initialJob={job} onOpenTasks={onOpenTasks} title="隐私清理状态" />
+        <JobStatusPanel initialJob={job} title="隐私清理状态" />
       </main>
       <aside className="suite-panel privacy-inspector">
         <div className="suite-panel__heading"><span><FileSearch2 size={15} /> 风险检查器</span><small>{checking ? '扫描中' : report ? '扫描完成' : '等待文件'}</small></div>

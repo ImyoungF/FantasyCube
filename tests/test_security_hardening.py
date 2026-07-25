@@ -8,6 +8,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from utils import _origin_allowed
+
 
 def _post_pdf(client, path: str, payload: bytes, **fields):
     data = {key: value for key, value in fields.items()}
@@ -70,6 +72,12 @@ def test_cross_origin_state_change_is_rejected(client, text_pdf_bytes):
         headers={"Origin": "https://attacker.invalid"},
     )
     assert response.status_code == 403
+
+
+def test_origin_check_does_not_treat_http_as_https_same_origin(client):
+    with client.application.test_request_context("/api/messages", base_url="https://fantasycube.top"):
+        assert _origin_allowed("https://fantasycube.top")
+        assert not _origin_allowed("http://fantasycube.top")
 
 
 def test_non_loopback_import_requires_strong_token(tmp_path):
@@ -144,15 +152,3 @@ def test_removed_workflow_endpoints_are_rejected(client):
     response = client.post("/api/v1/jobs", data={"operation": "workflow"})
     assert response.status_code == 400
     assert response.get_json()["error"] == "unsupported operation"
-
-
-def test_page_plan_limits_return_400(client, text_pdf_bytes):
-    plan = [{"source": 0, "page": 0}] * 5001
-    response = _post_pdf(
-        client,
-        "/api/v1/jobs/page-edit",
-        text_pdf_bytes,
-        plan=json.dumps(plan),
-    )
-    assert response.status_code == 400
-    assert "at most 5000" in response.get_json()["error"]

@@ -107,6 +107,16 @@ def test_regular_api_token_is_not_an_admin_token(client, monkeypatch, tmp_path):
     assert allowed.status_code == 200
 
 
+def test_message_deletion_is_disabled_without_an_admin_token(client, monkeypatch):
+    monkeypatch.delenv("FANTASYCUBE_ADMIN_TOKEN", raising=False)
+    response = client.delete(
+        "/api/messages/999999",
+        environ_overrides={"REMOTE_ADDR": "127.0.0.1"},
+    )
+    assert response.status_code == 403
+    assert "disabled" in response.get_json()["error"]
+
+
 def test_public_mode_requires_explicit_session_secret(tmp_path):
     env = os.environ.copy()
     env.update(

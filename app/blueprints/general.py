@@ -6,6 +6,7 @@ import base64
 import io
 import json
 import math
+from pathlib import Path
 
 from flask import Blueprint, jsonify, request, send_file
 from pypdf import PdfReader, PdfWriter
@@ -48,13 +49,14 @@ def merge_pdfs():
     try:
         writer = PdfWriter()
         page_count = 0
+        preserve_bookmarks = request.form.get("preserveBookmarks", "true").strip().lower() not in {"0", "false", "no", "off"}
         for upload in files:
-            reader = PdfReader(upload.stream)
+            reader = PdfReader(upload.stream, strict=False)
             page_count += len(reader.pages)
             if page_count > MAX_PDF_PAGES:
                 return _error(f"merged PDF would exceed {MAX_PDF_PAGES} pages", 413)
-            for page in reader.pages:
-                writer.add_page(page)
+            title = Path(upload.filename or "document.pdf").stem or "document"
+            writer.append(reader, outline_item=title, import_outline=preserve_bookmarks)
         return send_pdf(writer, "merged.pdf")
     except Exception:
         return internal_error("unable to merge PDFs")
