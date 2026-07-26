@@ -16,6 +16,7 @@ export default function App() {
   const [showAssistant, setShowAssistant] = useState(false);
   const [search, setSearch] = useState('');
   const [phase, setPhase] = useState('cover');
+  const [assistantPreset, setAssistantPreset] = useState(null);
   const shellRef = useRef(null);
 
 
@@ -26,18 +27,9 @@ export default function App() {
       .some(value => value.toLowerCase().includes(query)));
   }, [search]);
 
-  const selectTool = useCallback((tool) => {
+  const selectTool = useCallback((tool, preset = null) => {
     setActiveTool(tool);
-  }, []);
-
-  const focusUploadArea = useCallback(() => {
-    window.setTimeout(() => {
-      const target = document.querySelector('.workspace-dropzone, .hero-dropzone, .visual-dropzone, .fc-upload-prompt');
-      if (!target) return;
-      target.setAttribute('tabindex', '-1');
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      target.focus({ preventScroll: true });
-    }, 80);
+    setAssistantPreset(preset ? { toolId: tool.id, values: preset, key: crypto.randomUUID() } : null);
   }, []);
 
   const returnToDefaultTool = useCallback(() => {
@@ -92,9 +84,9 @@ export default function App() {
     window.setTimeout(() => setPhase('app'), 760);
   };
 
-  const viewKey = `tool-${activeTool?.id ?? DEFAULT_TOOL.id}`;
+  const viewKey = `tool-${activeTool?.id ?? DEFAULT_TOOL.id}-${assistantPreset?.key ?? 'base'}`;
 
-  const content = <Workspace tool={activeTool ?? DEFAULT_TOOL} onBack={returnToDefaultTool} />;
+  const content = <Workspace tool={activeTool ?? DEFAULT_TOOL} onBack={returnToDefaultTool} assistantPreset={assistantPreset} />;
 
   return (
     <div className="fc-root">
@@ -130,7 +122,6 @@ export default function App() {
             currentTool={activeTool}
             tools={TOOLS}
             onSelectTool={selectTool}
-            onFocusUpload={focusUploadArea}
           />
           <AssistantPet open={showAssistant} onToggle={() => setShowAssistant(value => !value)} />
         </div>
