@@ -85,6 +85,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .assistant-panel__header div { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; color: var(--ink); }
 .assistant-panel__header button { border: 0; background: transparent; color: var(--ink-40); cursor: pointer; padding: 3px; }
 .assistant-panel__notice { margin: 0; padding: 9px 14px; border-bottom: 1px solid var(--hairline); color: var(--ink-40); background: rgba(23,105,224,.035); font-size: 10px; line-height: 1.45; }
+.assistant-panel__controls { padding: 10px 14px; border-bottom: 1px solid var(--hairline); background: rgba(248,250,255,.72); }
+.assistant-panel__controls-title { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-size: 11px; font-weight: 750; }
+.assistant-panel__control-row { display: flex; gap: 7px; margin-top: 8px; }
+.assistant-panel__control-row select { min-width: 0; flex: 1; height: 32px; padding: 0 8px; border: 1px solid var(--hairline); border-radius: 8px; color: var(--ink-80); background: #fff; font-size: 11px; }
+.assistant-panel__control-row button, .assistant-panel__suggestion button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; padding: 6px 8px; border: 1px solid rgba(37,99,235,.16); border-radius: 8px; color: var(--blue-strong); background: var(--blue-light); cursor: pointer; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.assistant-panel__control-row button:hover, .assistant-panel__suggestion button:hover { border-color: rgba(37,99,235,.3); background: #e7f0ff; }
+.assistant-panel__controls p { display: flex; align-items: flex-start; gap: 5px; margin: 8px 0 0; color: var(--ink-48); font-size: 9px; line-height: 1.45; }
+.assistant-panel__controls p svg { flex: 0 0 auto; margin-top: 1px; color: var(--green); }
+.assistant-panel__suggestion { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-bottom: 1px solid rgba(37,99,235,.1); color: var(--ink-60); background: rgba(37,99,235,.045); font-size: 10px; }
+.assistant-panel__suggestion button { min-height: 26px; padding: 4px 7px; font-size: 9px; }
 .assistant-panel__messages { flex: 1; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 9px; }
 .assistant-message { max-width: 91%; padding: 9px 11px; border-radius: 11px; font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
 .assistant-message.is-assistant { align-self: flex-start; border: 1px solid var(--hairline); background: rgba(255,255,255,.7); color: var(--ink); }

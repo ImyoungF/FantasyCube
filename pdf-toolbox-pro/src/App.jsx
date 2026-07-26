@@ -30,6 +30,16 @@ export default function App() {
     setActiveTool(tool);
   }, []);
 
+  const focusUploadArea = useCallback(() => {
+    window.setTimeout(() => {
+      const target = document.querySelector('.workspace-dropzone, .hero-dropzone, .visual-dropzone, .fc-upload-prompt');
+      if (!target) return;
+      target.setAttribute('tabindex', '-1');
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.focus({ preventScroll: true });
+    }, 80);
+  }, []);
+
   const returnToDefaultTool = useCallback(() => {
     setActiveTool(DEFAULT_TOOL);
   }, []);
@@ -114,7 +124,14 @@ export default function App() {
             <div className="fc-view" key={viewKey}>{content}</div>
           </main>
           <MessagePanel visible={showMessages} onClose={() => setShowMessages(false)} />
-          <AssistantPanel visible={showAssistant} onClose={() => setShowAssistant(false)} currentTool={activeTool} />
+          <AssistantPanel
+            visible={showAssistant}
+            onClose={() => setShowAssistant(false)}
+            currentTool={activeTool}
+            tools={TOOLS}
+            onSelectTool={selectTool}
+            onFocusUpload={focusUploadArea}
+          />
           <AssistantPet open={showAssistant} onToggle={() => setShowAssistant(value => !value)} />
         </div>
       )}
