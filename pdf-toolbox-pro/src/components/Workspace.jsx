@@ -43,7 +43,7 @@ const VisualScanEnhance = lazy(() => import('./VisualDailyTools').then(module =>
 const VisualReorderPages = lazy(() => import('./VisualDailyTools').then(module => ({ default: module.VisualReorderPages })));
 const VisualPdfLongImage = lazy(() => import('./VisualDailyTools').then(module => ({ default: module.VisualPdfLongImage })));
 
-export default function Workspace({ tool, onBack }) {
+export default function Workspace({ tool, onBack, assistantPreset }) {
   const files = useFileStore(state => state.files);
   const addFiles = useFileStore(state => state.addFiles);
   const removeFile = useFileStore(state => state.removeFile);
@@ -51,7 +51,7 @@ export default function Workspace({ tool, onBack }) {
   const processing = useFileStore(state => state.processing);
   const setProcessing = useFileStore(state => state.setProcessing);
   const { execute } = useAPI();
-  const [params, setParams] = useState({});
+  const [params, setParams] = useState(() => assistantPreset?.toolId === tool.id ? assistantPreset.values : {});
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [mounted, setMounted] = useState(false);
